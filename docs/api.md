@@ -13,10 +13,15 @@ All paths start with `/api`. Only published effects are returned.
 
 | Name | Values |
 |---|---|
+| `q` | What the visitor saw, up to 300 characters |
 | `type` | `TRANSITION`, `TEXT`, `CAMERA_MOVE`, `COLOR` |
 | `software` | A slug from `GET /software` |
 | `difficulty` | `BEGINNER`, `INTERMEDIATE`, `ADVANCED` |
 | `page` | Starts at 1 |
+
+With `q`, an effect matches when it shares any word with the description, and the best match comes
+first. Titles and other names count most, then the summary, then the steps. Without `q`, the newest
+effect comes first.
 
 When `software` and `difficulty` are both given, the same breakdown must match both.
 

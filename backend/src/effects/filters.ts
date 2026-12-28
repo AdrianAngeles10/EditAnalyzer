@@ -7,6 +7,13 @@ const difficulties = ['BEGINNER', 'INTERMEDIATE', 'ADVANCED'] as const satisfies
 export const slugSchema = z.string().max(120).regex(/^[a-z0-9]+(-[a-z0-9]+)*$/);
 
 export const filtersSchema = z.object({
+  /** What the visitor saw, in their own words. */
+  q: z
+    .string()
+    .trim()
+    .max(300)
+    .refine((text) => !text.includes('\0'), 'Remove the invisible characters.') // PostgreSQL cannot store them.
+    .optional(),
   type: z.enum(types).optional(),
   software: slugSchema.optional(),
   difficulty: z.enum(difficulties).optional(),

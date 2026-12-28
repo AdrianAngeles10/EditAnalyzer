@@ -15,14 +15,15 @@ const MATCHES = `
     where b.effect_id = e.id
       and ($2::text is null or s.slug = $2)
       and ($3::text is null or b.difficulty = $3)
-  ))`;
+  ))
+  and ($4::text is null or e.search_vector @@ any_word_query($4))`;
 
 export function createEffectRepository(pool: Pool, mediaBaseUrl: string) {
   const mediaUrl = (key: string) => `${mediaBaseUrl}/${key}`;
 
   return {
-    async list({ type, software, difficulty, page }: EffectFilters): Promise<EffectPage> {
-      const filters = [type ?? null, software ?? null, difficulty ?? null];
+    async list({ q, type, software, difficulty, page }: EffectFilters): Promise<EffectPage> {
+      const filters = [type ?? null, software ?? null, difficulty ?? null, q || null];
 
       const count = await pool.query<{ total: number }>(
         `select count(*)::int as total from effects e where ${MATCHES}`,
@@ -38,8 +39,8 @@ export function createEffectRepository(pool: Pool, mediaBaseUrl: string) {
          from effects e
          join media_assets m on m.id = e.clip_id
          where ${MATCHES}
-         order by e.published_at desc, e.id desc
-         limit $4 offset $5`,
+         order by ts_rank(e.search_vector, any_word_query($4)) desc, e.published_at desc, e.id desc
+         limit $5 offset $6`,
         [...filters, PAGE_SIZE, (page - 1) * PAGE_SIZE],
       );
 

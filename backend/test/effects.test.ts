@@ -126,6 +126,82 @@ describe('GET /api/effects', () => {
   );
 });
 
+describe('GET /api/effects?q=', () => {
+  const search = (text: string, more = '') => slugs(`?q=${encodeURIComponent(text)}${more}`);
+
+  const describeEffect = (id: string, title: string, summary: string) =>
+    pool.query('update effects set title = $2, summary = $3 where id = $1', [id, title, summary]);
+
+  const addName = (id: string, name: string) =>
+    pool.query('insert into effect_names (effect_id, name) values ($1, $2)', [id, name]);
+
+  it('finds an effect from a sentence, even when most words do not match', async () => {
+    await describeEffect(await addEffect({ slug: 'blocks' }), 'Pixelate', 'The picture breaks into square blocks.');
+    await describeEffect(await addEffect({ slug: 'shake' }), 'Shake', 'The frame rattles hard.');
+    expect(await search('so basically it turned into a block and then something else')).toEqual(['blocks']);
+  });
+
+  it('ranks another name above the summary, and the summary above the steps', async () => {
+    const steps = await addEffect({ slug: 'in-steps', breakdowns: [['capcut', 'BEGINNER']] });
+    await pool.query(
+      `insert into breakdown_steps (breakdown_id, position, title, body, start_ms, end_ms)
+       select id, 1, 'Step', 'Add a mosaic.', 0, 1000 from breakdowns where effect_id = $1`,
+      [steps],
+    );
+    await describeEffect(await addEffect({ slug: 'in-summary' }), 'Other', 'It becomes a mosaic.');
+    await addName(await addEffect({ slug: 'in-name' }), 'mosaic');
+    expect(await search('mosaic')).toEqual(['in-name', 'in-summary', 'in-steps']);
+  });
+
+  it('forgets text that was changed or deleted', async () => {
+    const id = await addEffect({ slug: 'changing', breakdowns: [['capcut', 'BEGINNER']] });
+    await addName(id, 'swish');
+    await pool.query(
+      `insert into breakdown_steps (breakdown_id, position, title, body, start_ms, end_ms)
+       select id, 1, 'Step', 'Add a keyframe.', 0, 1000 from breakdowns where effect_id = $1`,
+      [id],
+    );
+    expect(await search('swish')).toEqual(['changing']);
+    expect(await search('keyframe')).toEqual(['changing']);
+
+    await pool.query(`update effect_names set name = 'whoosh' where effect_id = $1`, [id]);
+    await pool.query('delete from breakdowns where effect_id = $1', [id]);
+    expect(await search('swish')).toEqual([]);
+    expect(await search('whoosh')).toEqual(['changing']);
+    expect(await search('keyframe')).toEqual([]);
+  });
+
+  it('works together with the filters', async () => {
+    await addName(await addEffect({ slug: 'text-one', type: 'TEXT' }), 'bounce');
+    await addName(await addEffect({ slug: 'move-one', type: 'CAMERA_MOVE' }), 'bounce');
+    expect(await search('bounce', '&type=TEXT')).toEqual(['text-one']);
+  });
+
+  it('never finds unpublished effects', async () => {
+    await addName(await addEffect({ slug: 'draft', status: 'DRAFT' }), 'bounce');
+    expect(await search('bounce')).toEqual([]);
+  });
+
+  it('lists everything when the description is blank', async () => {
+    await addEffect({ slug: 'any' });
+    expect(await search('   ')).toEqual(['any']);
+  });
+
+  it.each(['the and of', "it's 100% & | ! ( ) :* <-> 'quoted\\", '🎬', "'; drop table effects; --"])(
+    'treats %s as plain text',
+    async (text) => {
+      await addEffect({ slug: 'any' });
+      expect(await search(text)).toEqual([]);
+      expect(await slugs()).toEqual(['any']);
+    },
+  );
+
+  it('rejects descriptions that are too long or contain null characters', async () => {
+    await request(app).get(`/api/effects?q=${'a'.repeat(301)}`).expect(400);
+    await request(app).get('/api/effects?q=a%00b').expect(400);
+  });
+});
+
 describe('GET /api/effects/:slug', () => {
   it('returns the clip, names, and steps in order', async () => {
     const id = await addEffect({ slug: 'full', breakdowns: [['capcut', 'BEGINNER']] });
