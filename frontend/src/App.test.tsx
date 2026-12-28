@@ -1,9 +1,9 @@
 import { QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import type { EffectDetail, EffectPage, Step, User } from './api/types';
+import type { EffectDetail, EffectPage, Step, UploadedClip, User } from './api/types';
 import { createQueryClient, routes } from './App';
 
 const software = [
@@ -248,4 +248,50 @@ it('explains how to fill an empty list', async () => {
   answer('GET', '/api/me/saved?page=1', () => json(emptyList));
   open('/my-list');
   expect(await screen.findByRole('heading', { name: 'You have not saved any effects' })).toBeInTheDocument();
+});
+
+const clip = (change: Partial<UploadedClip>): UploadedClip => ({
+  id: 'c1',
+  status: 'READY',
+  fileName: 'edit.mp4',
+  problem: null,
+  createdAt: '2026-01-01T00:00:00Z',
+  preview: null,
+  ...change,
+});
+
+function openClips(...clips: UploadedClip[]) {
+  answer('GET', '/api/auth/me', () => json({ user: sam }));
+  answer('GET', '/api/media', () => json({ items: clips }));
+  return open('/my-clips');
+}
+
+it('explains a failed clip and only offers a retry when it can help', async () => {
+  openClips(
+    clip({ id: 'a', fileName: 'long.mp4', status: 'FAILED', problem: 'TOO_LONG' }),
+    clip({ id: 'b', fileName: 'unlucky.mp4', status: 'FAILED', problem: 'TEMPORARY' }),
+  );
+  expect(await screen.findByText(/longer than 15 seconds/)).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Try again: unlucky.mp4' })).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Try again: long.mp4' })).not.toBeInTheDocument();
+});
+
+it('refuses a file that is too big before uploading it', async () => {
+  openClips();
+  const file = new File(['x'], 'huge.mp4', { type: 'video/mp4' });
+  Object.defineProperty(file, 'size', { value: 51 * 1024 * 1024 });
+  await userEvent.upload(await screen.findByLabelText(/Upload a clip/), file);
+  // jsdom does not count this file as chosen and would block the button, so submit the form itself.
+  fireEvent.submit(screen.getByRole('button', { name: 'Upload clip' }).closest('form')!);
+  expect(await screen.findByRole('alert')).toHaveTextContent('bigger than 50 MB');
+  expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'POST')).toBe(false);
+});
+
+it('asks before deleting a clip', async () => {
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+  openClips(clip({}));
+  await userEvent.click(await screen.findByRole('button', { name: 'Delete edit.mp4' }));
+  expect(confirm).toHaveBeenCalled();
+  expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'DELETE')).toBe(false);
+  confirm.mockRestore();
 });

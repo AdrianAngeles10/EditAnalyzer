@@ -5,7 +5,11 @@ export default defineConfig({
   plugins: [react()],
   server: {
     // The API runs on its own port in development. The proxy keeps everything on one origin.
-    proxy: { '/api': 'http://localhost:8080' },
+    proxy: {
+      '/api': 'http://localhost:8080',
+      // Uploaded clips come from the local storage. Placeholder clips are plain files in public/.
+      '/media/clips': 'http://localhost:8333',
+    },
   },
   test: {
     environment: 'jsdom',

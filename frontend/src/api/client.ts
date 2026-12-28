@@ -1,4 +1,4 @@
-import type { EffectDetail, EffectPage, SavedPage, SavedState, Software, User } from './types';
+import type { EffectDetail, EffectPage, SavedPage, SavedState, Software, StartedUpload, UploadedClip, User } from './types';
 
 export interface FieldError {
   field: string;
@@ -81,3 +81,36 @@ export const changeSaved = (slug: string, change: Partial<SavedState>) =>
   'tried' in change
     ? send<SavedState>('PATCH', savedPath(slug), { tried: change.tried })
     : send<SavedState>(change.saved ? 'PUT' : 'DELETE', savedPath(slug));
+
+export const fetchClips = async (signal?: AbortSignal) =>
+  (await get<{ items: UploadedClip[] }>('/media', signal)).items;
+
+export const retryClip = (id: string) => send<UploadedClip>('POST', `/media/${id}/retry`);
+
+export const deleteClip = (id: string) => send<void>('DELETE', `/media/${id}`);
+
+/** Sends the file straight to storage. fetch() cannot report upload progress, so this uses XHR. */
+function sendFile(url: string, file: File, onProgress: (share: number) => void, signal: AbortSignal) {
+  return new Promise<void>((resolve, reject) => {
+    const request = new XMLHttpRequest();
+    const failed = () => reject(new Error('The upload was interrupted. Check your connection and try again.'));
+    request.upload.onprogress = (event) => onProgress(event.loaded / file.size);
+    request.onload = () => (request.status >= 200 && request.status < 300 ? resolve() : failed());
+    request.onerror = failed;
+    request.onabort = () => reject(new DOMException('Canceled', 'AbortError'));
+    signal.addEventListener('abort', () => request.abort(), { once: true });
+    request.open('PUT', url);
+    request.send(file);
+  });
+}
+
+export async function uploadClip(file: File, onProgress: (share: number) => void, signal: AbortSignal) {
+  const { clip, uploadUrl } = await send<StartedUpload>(
+    'POST',
+    '/media',
+    { fileName: file.name.slice(-200), sizeBytes: file.size, rightsConfirmed: true },
+    signal,
+  );
+  await sendFile(uploadUrl, file, onProgress, signal);
+  return send<UploadedClip>('POST', `/media/${clip.id}/complete`);
+}

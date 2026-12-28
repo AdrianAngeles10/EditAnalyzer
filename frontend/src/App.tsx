@@ -7,6 +7,7 @@ import { Message } from './components/Message';
 import { AccountPage } from './pages/AccountPage';
 import { BrowsePage } from './pages/BrowsePage';
 import { EffectPage } from './pages/EffectPage';
+import { MyClipsPage } from './pages/MyClipsPage';
 import { MyListPage } from './pages/MyListPage';
 
 export const routes: RouteObject[] = [
@@ -15,6 +16,7 @@ export const routes: RouteObject[] = [
     children: [
       { path: '/', element: <BrowsePage /> },
       { path: '/effects/:slug', element: <EffectPage /> },
+      { path: '/my-clips', element: <MyClipsPage /> },
       { path: '/my-list', element: <MyListPage /> },
       // The keys keep a half-filled form or an error from carrying over to the other page.
       { path: '/login', element: <AccountPage key="login" mode="login" /> },
