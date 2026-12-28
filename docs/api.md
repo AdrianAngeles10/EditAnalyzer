@@ -7,6 +7,7 @@ All paths start with `/api`. Only published effects are returned.
 | `GET /effects` | A page of effects |
 | `GET /effects/{slug}` | One effect with its clip and breakdowns, or 404 |
 | `GET /software` | Software names for the filter |
+| `GET /health` | 200 when the API can reach the database |
 
 `GET /effects` accepts these optional parameters:
 
@@ -18,6 +19,8 @@ All paths start with `/api`. Only published effects are returned.
 | `page` | Starts at 1 |
 
 When `software` and `difficulty` are both given, the same breakdown must match both.
+
+Errors are JSON with a `message`. A bad parameter gives 400 and a list of `fields`.
 
 Response shapes are defined in `frontend/src/api/types.ts`.
 

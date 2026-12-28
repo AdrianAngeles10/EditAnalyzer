@@ -1,0 +1,18 @@
+import { createApp } from './app.ts';
+import { loadConfig } from './config.ts';
+import { createPool } from './db/pool.ts';
+
+const config = loadConfig();
+const pool = createPool(config.databaseUrl);
+
+const server = createApp(pool, config.mediaBaseUrl).listen(config.port, (error) => {
+  if (error) throw error;
+  console.log(`API ready at http://localhost:${config.port}/api/health`);
+});
+
+// Finish the requests in progress before stopping.
+for (const signal of ['SIGINT', 'SIGTERM'] as const) {
+  process.once(signal, () => {
+    server.close(() => void pool.end());
+  });
+}
