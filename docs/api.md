@@ -1,0 +1,25 @@
+# API
+
+All paths start with `/api`. Only published effects are returned.
+
+| Method and path | Result |
+|---|---|
+| `GET /effects` | A page of effects |
+| `GET /effects/{slug}` | One effect with its clip and breakdowns, or 404 |
+| `GET /software` | Software names for the filter |
+
+`GET /effects` accepts these optional parameters:
+
+| Name | Values |
+|---|---|
+| `type` | `TRANSITION`, `TEXT`, `CAMERA_MOVE`, `COLOR` |
+| `software` | A slug from `GET /software` |
+| `difficulty` | `BEGINNER`, `INTERMEDIATE`, `ADVANCED` |
+| `page` | Starts at 1 |
+
+When `software` and `difficulty` are both given, the same breakdown must match both.
+
+Response shapes are defined in `frontend/src/api/types.ts`.
+
+Step times are in milliseconds. `startMs` is part of the step and `endMs` is not, so one step can
+start exactly where the previous one ends. Frame rate is a fraction (`fpsNum` / `fpsDen`).
