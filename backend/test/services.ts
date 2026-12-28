@@ -13,7 +13,7 @@ declare module 'vitest' {
 
 // Keep these the same as in compose.yaml.
 const DATABASE_IMAGE = 'postgres:17-alpine';
-const STORAGE_IMAGE = 'chrislusf/seaweedfs:4.56';
+const STORAGE_IMAGE = 'chrislusf/seaweedfs:4.57';
 
 const startStorage = () =>
   new GenericContainer(STORAGE_IMAGE)
