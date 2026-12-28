@@ -27,6 +27,21 @@ export interface EffectPage {
   totalPages: number;
 }
 
+export interface User {
+  username: string;
+  role: 'USER' | 'ADMIN';
+}
+
+/** Whether the logged-in person saved an effect and marked it as tried. */
+export interface SavedState {
+  saved: boolean;
+  tried: boolean;
+}
+
+export type SavedPage = Omit<EffectPage, 'items'> & {
+  items: (EffectCard & { tried: boolean })[];
+};
+
 export interface Clip {
   playbackUrl: string;
   posterUrl: string;

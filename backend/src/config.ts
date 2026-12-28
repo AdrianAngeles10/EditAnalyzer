@@ -10,9 +10,15 @@ const schema = z
     PORT: z.coerce.number().int().min(1).max(65535).default(8080),
     DATABASE_URL: z.string().min(1).optional(),
     MEDIA_BASE_URL: z.string().default('/media'),
+    SESSION_SECRET: z.string().min(32).optional(),
+    PROXIES: z.coerce.number().int().min(0).max(5).default(0),
   })
   .refine((env) => env.NODE_ENV !== 'production' || env.DATABASE_URL, {
     path: ['DATABASE_URL'],
+    message: 'must be set in production',
+  })
+  .refine((env) => env.NODE_ENV !== 'production' || env.SESSION_SECRET, {
+    path: ['SESSION_SECRET'],
     message: 'must be set in production',
   });
 
@@ -30,6 +36,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = localEnvironment()) {
     production: result.data.NODE_ENV === 'production',
     port: result.data.PORT,
     databaseUrl: result.data.DATABASE_URL ?? LOCAL_DATABASE,
+    sessionSecret: result.data.SESSION_SECRET ?? 'local-only-secret-not-for-production',
+    proxies: result.data.PROXIES,
     mediaBaseUrl: result.data.MEDIA_BASE_URL.replace(/\/+$/, ''),
   };
 }

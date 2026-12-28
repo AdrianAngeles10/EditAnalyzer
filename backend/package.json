@@ -12,13 +12,17 @@
     "db:migrate": "node src/db/migrate.ts",
     "db:placeholder": "node src/db/placeholder.ts",
     "db:setup": "npm run db:migrate && npm run db:placeholder",
+    "user": "node src/users/manage.ts",
     "search:score": "node src/search/score.ts",
     "typecheck": "tsc",
     "lint": "eslint .",
     "test": "vitest run"
   },
   "dependencies": {
+    "connect-pg-simple": "10.0.0",
     "express": "5.3.0",
+    "express-rate-limit": "8.7.6",
+    "express-session": "1.19.0",
     "node-pg-migrate": "9.0.1",
     "pg": "8.23.1",
     "zod": "4.6.7"
@@ -26,7 +30,9 @@
   "devDependencies": {
     "@eslint/js": "10.0.1",
     "@testcontainers/postgresql": "12.2.3",
+    "@types/connect-pg-simple": "7.0.3",
     "@types/express": "5.0.6",
+    "@types/express-session": "1.19.0",
     "@types/node": "22.20.8",
     "@types/pg": "8.23.1",
     "@types/supertest": "7.2.1",

@@ -1,13 +1,20 @@
 import type { ErrorRequestHandler } from 'express';
 import { ZodError } from 'zod';
 
+export interface FieldError {
+  field: string;
+  message: string;
+}
+
 /** An error whose message is safe to show to the visitor. */
 export class HttpError extends Error {
   readonly status: number;
+  readonly fields: FieldError[] | undefined;
 
-  constructor(status: number, message: string) {
+  constructor(status: number, message: string, fields?: FieldError[]) {
     super(message);
     this.status = status;
+    this.fields = fields;
   }
 }
 
@@ -18,7 +25,11 @@ export const handleErrors: ErrorRequestHandler = (error, _request, response, _ne
     const fields = error.issues.map(({ path, message }) => ({ field: path.join('.'), message }));
     response.status(400).json({ message: 'The request is not valid.', fields });
   } else if (error instanceof HttpError) {
-    response.status(error.status).json({ message: error.message });
+    response.status(error.status).json({ message: error.message, fields: error.fields });
+  } else if (error?.type === 'entity.too.large') {
+    response.status(413).json({ message: 'The request is too big.' });
+  } else if (error instanceof SyntaxError && 'body' in error) {
+    response.status(400).json({ message: 'The request is not valid JSON.' });
   } else if (error instanceof URIError) {
     response.status(400).json({ message: 'The address is not valid.' });
   } else {
