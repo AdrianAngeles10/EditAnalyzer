@@ -4,7 +4,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, inject, it } from 'v
 import { createPool } from '../src/db/pool.ts';
 import { hashPassword, verifyPassword } from '../src/users/password.ts';
 import { createUserRepository } from '../src/users/repository.ts';
-import { testApp } from './app.ts';
+import { noLimits, testApp } from './app.ts';
 
 let pool: Pool;
 let app: ReturnType<typeof testApp>;
@@ -135,7 +135,7 @@ describe('log in and out', () => {
 describe('protection', () => {
   it('stops repeated wrong passwords, but not successful logins', async () => {
     await register();
-    const limited = testApp(pool, { limits: { failedLogins: 2, registrations: 1000 } });
+    const limited = testApp(pool, { limits: { ...noLimits, failedLogins: 2 } });
     const attempt = (password: string) => request(limited).post('/api/auth/login').send({ ...sam, password });
     await attempt(sam.password).expect(200);
     await attempt(sam.password).expect(200);
@@ -146,7 +146,7 @@ describe('protection', () => {
   });
 
   it('limits new accounts', async () => {
-    const limited = testApp(pool, { limits: { failedLogins: 1000, registrations: 1 } });
+    const limited = testApp(pool, { limits: { ...noLimits, registrations: 1 } });
     await request(limited).post('/api/auth/register').send(sam).expect(201);
     await request(limited)
       .post('/api/auth/register')

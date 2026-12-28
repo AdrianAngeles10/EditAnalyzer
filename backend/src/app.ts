@@ -3,6 +3,8 @@ import type { Pool } from 'pg';
 import { createEffectRepository } from './effects/repository.ts';
 import { effectRoutes } from './effects/routes.ts';
 import { handleErrors, HttpError } from './errors.ts';
+import { createMediaRepository } from './media/repository.ts';
+import { mediaRoutes, type UploadStorage } from './media/routes.ts';
 import { createSavedRepository } from './saved/repository.ts';
 import { savedRoutes } from './saved/routes.ts';
 import { createUserRepository } from './users/repository.ts';
@@ -15,7 +17,8 @@ export interface AppOptions {
   secureCookies: boolean;
   /** How many proxies stand in front of the API. Needed to see the visitor's real address. */
   proxies: number;
-  limits: AuthLimits;
+  limits: AuthLimits & { uploadsPerHour: number };
+  storage: UploadStorage;
 }
 
 /** Personal answers must not be kept by browsers or proxies. */
@@ -39,7 +42,7 @@ export function createApp(pool: Pool, options: AppOptions) {
   app.use('/api', effectRoutes(createEffectRepository(pool, options.mediaBaseUrl)));
 
   app.use(
-    ['/api/auth', '/api/me'],
+    ['/api/auth', '/api/me', '/api/media'],
     neverCache,
     sameSiteOnly,
     express.json({ limit: '20kb' }),
@@ -48,6 +51,10 @@ export function createApp(pool: Pool, options: AppOptions) {
   );
   app.use('/api/auth', authRoutes(users, options.limits));
   app.use('/api/me/saved', savedRoutes(createSavedRepository(pool, options.mediaBaseUrl)));
+  app.use(
+    '/api/media',
+    mediaRoutes(createMediaRepository(pool, options.mediaBaseUrl), options.storage, options.limits.uploadsPerHour),
+  );
 
   app.use(() => {
     throw new HttpError(404, 'This address does not exist.');

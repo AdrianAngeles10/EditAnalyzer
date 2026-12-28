@@ -42,6 +42,33 @@ export type SavedPage = Omit<EffectPage, 'items'> & {
   items: (EffectCard & { tried: boolean })[];
 };
 
+export type UploadStatus = 'AWAITING_UPLOAD' | 'QUEUED' | 'PROCESSING' | 'READY' | 'FAILED';
+
+export type UploadProblem =
+  | 'NOT_A_VIDEO'
+  | 'UNSUPPORTED'
+  | 'TOO_LONG'
+  | 'TOO_BIG'
+  | 'UNREADABLE'
+  /** Something on our side went wrong. The only problem where trying again can help. */
+  | 'TEMPORARY';
+
+export interface UploadedClip {
+  id: string;
+  status: UploadStatus;
+  fileName: string;
+  problem: UploadProblem | null;
+  createdAt: string;
+  /** Only there once the clip is ready. */
+  preview: { playbackUrl: string; previewUrl: string; posterUrl: string } | null;
+}
+
+export interface StartedUpload {
+  clip: UploadedClip;
+  /** Accepts one PUT of the file, for ten minutes. */
+  uploadUrl: string;
+}
+
 export interface Clip {
   playbackUrl: string;
   posterUrl: string;

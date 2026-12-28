@@ -1,6 +1,7 @@
 import { createApp } from './app.ts';
 import { loadConfig } from './config.ts';
 import { createPool } from './db/pool.ts';
+import { createStorage } from './media/storage.ts';
 
 const config = loadConfig();
 const pool = createPool(config.databaseUrl);
@@ -10,7 +11,8 @@ const server = createApp(pool, {
   sessionSecret: config.sessionSecret,
   secureCookies: config.production,
   proxies: config.proxies,
-  limits: { failedLogins: 10, registrations: 10 },
+  limits: { failedLogins: 10, registrations: 10, uploadsPerHour: 20 },
+  storage: createStorage(config.storage),
 }).listen(config.port, (error) => {
   if (error) throw error;
   console.log(`API ready at http://localhost:${config.port}/api/health`);

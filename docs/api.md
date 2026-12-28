@@ -51,6 +51,25 @@ These need a login (401 without one) and only ever touch the caller's own list.
 | `PATCH /me/saved/{slug}` | `tried` | Marks the effect as tried or not |
 | `DELETE /me/saved/{slug}` | | Removes the effect |
 
+## Clips
+
+These need a login and only ever touch the caller's own clips. Anyone else's clip answers 404.
+
+| Method and path | Body | Result |
+|---|---|---|
+| `GET /media` | | Own clips, newest first |
+| `POST /media` | `fileName`, `sizeBytes`, `rightsConfirmed: true` | A new clip and an `uploadUrl` |
+| `POST /media/{id}/complete` | | Queues the clip once the file has arrived |
+| `GET /media/{id}` | | One clip with its status |
+| `POST /media/{id}/retry` | | Tries again after a `TEMPORARY` problem |
+| `DELETE /media/{id}` | | Deletes the clip and its files, unless an effect uses it |
+
+To upload, `PUT` the file to `uploadUrl` within ten minutes. The link only accepts a file of exactly
+`sizeBytes`. Clips may be MP4, MOV or WebM, up to 15 seconds and 50 MB.
+
+The status goes from `AWAITING_UPLOAD` to `QUEUED`, `PROCESSING`, and then `READY` or `FAILED`. A failed
+clip has a `problem`.
+
 ## Errors and formats
 
 Errors are JSON with a `message`. A bad parameter gives 400 and a list of `fields`.
