@@ -1,0 +1,157 @@
+import { QueryClientProvider } from '@tanstack/react-query';
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { createMemoryRouter, RouterProvider } from 'react-router';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import type { EffectDetail, EffectPage, Step } from './api/types';
+import { createQueryClient, routes } from './App';
+
+const software = [
+  { slug: 'after-effects', name: 'After Effects' },
+  { slug: 'capcut', name: 'CapCut' },
+];
+
+const list: EffectPage = {
+  items: [
+    {
+      slug: 'test-blocks',
+      title: 'Test blocks',
+      type: 'TRANSITION',
+      placeholder: true,
+      previewUrl: '/p.mp4',
+      posterUrl: '/p.jpg',
+      software: [{ ...software[0]!, difficulty: 'BEGINNER' }],
+    },
+  ],
+  page: 1,
+  pageSize: 24,
+  totalItems: 1,
+  totalPages: 1,
+};
+
+const step = (position: number, title: string, startMs: number, endMs: number): Step => ({
+  position,
+  title,
+  body: 'Test body',
+  startMs,
+  endMs,
+  settings: [],
+});
+
+const detail: EffectDetail = {
+  slug: 'test-blocks',
+  title: 'Test blocks',
+  summary: 'Test summary',
+  type: 'TRANSITION',
+  placeholder: true,
+  otherNames: ['mosaic'],
+  clip: {
+    playbackUrl: '/c.mp4',
+    posterUrl: '/c.jpg',
+    durationMs: 3000,
+    fpsNum: 30,
+    fpsDen: 1,
+    width: 720,
+    height: 1280,
+  },
+  breakdowns: [
+    {
+      software: software[0]!,
+      difficulty: 'BEGINNER',
+      curveImageUrl: null,
+      steps: [step(1, 'First', 0, 1000), step(2, 'Second', 1000, 3000)],
+    },
+    {
+      software: software[1]!,
+      difficulty: 'ADVANCED',
+      curveImageUrl: null,
+      steps: [step(1, 'Only in CapCut', 0, 3000)],
+    },
+  ],
+};
+
+const fetchMock = vi.fn<(url: string) => Promise<Response>>();
+
+const json = (body: unknown, status = 200) =>
+  Promise.resolve(new Response(JSON.stringify(body), { status }));
+
+beforeEach(() => {
+  fetchMock.mockReset().mockImplementation((url) => {
+    if (url.startsWith('/api/software')) return json(software);
+    if (url.startsWith('/api/effects?')) return json(list);
+    if (url === '/api/effects/test-blocks') return json(detail);
+    return json({}, 404);
+  });
+  vi.stubGlobal('fetch', fetchMock);
+});
+
+afterEach(() => vi.unstubAllGlobals());
+
+function open(path: string) {
+  const router = createMemoryRouter(routes, { initialEntries: [path] });
+  render(
+    <QueryClientProvider client={createQueryClient()}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  );
+  return router;
+}
+
+it('lists effects and labels placeholders', async () => {
+  open('/');
+  const link = await screen.findByRole('link', { name: /Test blocks/ });
+  expect(link).toHaveAttribute('href', '/effects/test-blocks');
+  expect(within(link).getByText('Placeholder')).toBeInTheDocument();
+});
+
+it('puts filters in the address and in the request, and returns to page 1', async () => {
+  const router = open('/?page=3');
+  await userEvent.selectOptions(await screen.findByLabelText('Difficulty'), 'ADVANCED');
+  await userEvent.click(screen.getByRole('button', { name: 'Color' }));
+  expect(router.state.location.search).toBe('?difficulty=ADVANCED&type=COLOR');
+  expect(fetchMock.mock.calls.at(-1)![0]).toBe('/api/effects?difficulty=ADVANCED&type=COLOR&page=1');
+});
+
+it('offers a way out when no effect matches', async () => {
+  fetchMock.mockImplementation((url) =>
+    url.startsWith('/api/software') ? json(software) : json({ ...list, items: [], totalItems: 0 }),
+  );
+  const router = open('/?type=TEXT');
+  await userEvent.click(await screen.findByRole('button', { name: 'Show all effects' }));
+  expect(router.state.location.search).toBe('');
+});
+
+it('steps one frame at a time and stops at the first frame', async () => {
+  open('/effects/test-blocks');
+  const forward = await screen.findByRole('button', { name: 'Forward 1 frame' });
+  await userEvent.click(forward);
+  await userEvent.click(forward);
+  expect(screen.getByText(/^Frame 2 of 89/)).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Back 1 frame' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Back 1 frame' }));
+  expect(screen.getByText(/^Frame 0 of 89/)).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Back 1 frame' })).toBeDisabled();
+});
+
+it('jumps to a step from the timeline and marks it in the list', async () => {
+  open('/effects/test-blocks');
+  await userEvent.click(await screen.findByRole('button', { name: /^Step 2: Second/ }));
+  expect(screen.getByText(/^Frame 30 of 89/)).toBeInTheDocument();
+  expect(screen.getByRole('heading', { name: 'Second' }).closest('li')).toHaveAttribute(
+    'aria-current',
+    'step',
+  );
+});
+
+it('shows the breakdown for the chosen software', async () => {
+  const router = open('/effects/test-blocks');
+  await userEvent.click(await screen.findByRole('button', { name: 'CapCut' }));
+  expect(screen.getByRole('heading', { name: 'Only in CapCut' })).toBeInTheDocument();
+  expect(screen.queryByRole('heading', { name: 'First' })).not.toBeInTheDocument();
+  expect(router.state.location.search).toBe('?software=capcut');
+});
+
+it('says when an effect does not exist', async () => {
+  open('/effects/nope');
+  expect(await screen.findByRole('heading', { name: 'This effect does not exist' })).toBeInTheDocument();
+});
