@@ -13,6 +13,7 @@
     "db:migrate": "node src/db/migrate.ts",
     "db:placeholder": "node src/db/placeholder.ts",
     "db:setup": "npm run db:migrate && npm run db:placeholder",
+    "effect": "node src/effects/manage.ts",
     "user": "node src/users/manage.ts",
     "upload:check": "node src/media/check.ts",
     "search:score": "node src/search/score.ts",

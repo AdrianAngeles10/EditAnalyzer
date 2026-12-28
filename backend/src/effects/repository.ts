@@ -50,6 +50,69 @@ export const toCard = (row: CardRow, mediaBaseUrl: string): EffectCard => ({
 export function createEffectRepository(pool: Pool, mediaBaseUrl: string) {
   const mediaUrl = (key: string) => `${mediaBaseUrl}/${key}`;
 
+  async function findOne(condition: string, values: string[]): Promise<EffectDetail | null> {
+    const { rows } = await pool.query(
+      `select e.slug, e.title, e.summary, e.type, e.is_placeholder, u.username,
+         m.playback_key, m.poster_key, m.duration_ms, m.fps_num, m.fps_den, m.width, m.height,
+         (select coalesce(json_agg(n.name order by n.id), '[]')
+          from effect_names n
+          where n.effect_id = e.id) as other_names,
+         (select coalesce(json_agg(json_build_object(
+                   'software', json_build_object('slug', s.slug, 'name', s.name),
+                   'difficulty', b.difficulty,
+                   'curveImageKey', curve.image_key,
+                   'steps', (
+                     select coalesce(json_agg(json_build_object(
+                              'position', st.position, 'title', st.title, 'body', st.body,
+                              'startMs', st.start_ms, 'endMs', st.end_ms,
+                              'settings', (
+                                select coalesce(json_agg(json_build_object(
+                                         'name', se.name, 'value', se.value) order by se.position), '[]')
+                                from step_settings se
+                                where se.step_id = st.id)) order by st.position), '[]')
+                     from breakdown_steps st
+                     where st.breakdown_id = b.id)) order by s.name), '[]')
+          from breakdowns b
+          join software s on s.id = b.software_id
+          left join media_assets curve on curve.id = b.curve_image_id
+          where b.effect_id = e.id) as breakdowns
+       from effects e
+       join media_assets m on m.id = e.clip_id
+       left join users u on u.id = e.author_id
+       where ${condition}`,
+      values,
+    );
+
+    const row = rows[0];
+    if (!row) return null;
+
+    type StoredBreakdown = Omit<EffectDetail['breakdowns'][number], 'curveImageUrl'> & {
+      curveImageKey: string | null;
+    };
+    return {
+      slug: row.slug,
+      title: row.title,
+      summary: row.summary,
+      type: row.type,
+      placeholder: row.is_placeholder,
+      author: row.username,
+      otherNames: row.other_names,
+      clip: {
+        playbackUrl: mediaUrl(row.playback_key),
+        posterUrl: mediaUrl(row.poster_key),
+        durationMs: row.duration_ms,
+        fpsNum: row.fps_num,
+        fpsDen: row.fps_den,
+        width: row.width,
+        height: row.height,
+      },
+      breakdowns: (row.breakdowns as StoredBreakdown[]).map(({ curveImageKey, ...breakdown }) => ({
+        ...breakdown,
+        curveImageUrl: curveImageKey && mediaUrl(curveImageKey),
+      })),
+    };
+  }
+
   return {
     async list({ q, type, software, difficulty, page }: EffectFilters): Promise<EffectPage> {
       const filters = [type ?? null, software ?? null, difficulty ?? null, q || null];
@@ -78,66 +141,11 @@ export function createEffectRepository(pool: Pool, mediaBaseUrl: string) {
       };
     },
 
-    async find(slug: string): Promise<EffectDetail | null> {
-      const { rows } = await pool.query(
-        `select e.slug, e.title, e.summary, e.type, e.is_placeholder,
-           m.playback_key, m.poster_key, m.duration_ms, m.fps_num, m.fps_den, m.width, m.height,
-           (select coalesce(json_agg(n.name order by n.id), '[]')
-            from effect_names n
-            where n.effect_id = e.id) as other_names,
-           (select coalesce(json_agg(json_build_object(
-                     'software', json_build_object('slug', s.slug, 'name', s.name),
-                     'difficulty', b.difficulty,
-                     'curveImageKey', curve.image_key,
-                     'steps', (
-                       select coalesce(json_agg(json_build_object(
-                                'position', st.position, 'title', st.title, 'body', st.body,
-                                'startMs', st.start_ms, 'endMs', st.end_ms,
-                                'settings', (
-                                  select coalesce(json_agg(json_build_object(
-                                           'name', se.name, 'value', se.value) order by se.position), '[]')
-                                  from step_settings se
-                                  where se.step_id = st.id)) order by st.position), '[]')
-                       from breakdown_steps st
-                       where st.breakdown_id = b.id)) order by s.name), '[]')
-            from breakdowns b
-            join software s on s.id = b.software_id
-            left join media_assets curve on curve.id = b.curve_image_id
-            where b.effect_id = e.id) as breakdowns
-         from effects e
-         join media_assets m on m.id = e.clip_id
-         where e.slug = $1 and e.status = 'PUBLISHED'`,
-        [slug],
-      );
+    /** A published effect. */
+    find: (slug: string) => findOne(`e.slug = $1 and e.status = 'PUBLISHED'`, [slug]),
 
-      const row = rows[0];
-      if (!row) return null;
-
-      type StoredBreakdown = Omit<EffectDetail['breakdowns'][number], 'curveImageUrl'> & {
-        curveImageKey: string | null;
-      };
-      return {
-        slug: row.slug,
-        title: row.title,
-        summary: row.summary,
-        type: row.type,
-        placeholder: row.is_placeholder,
-        otherNames: row.other_names,
-        clip: {
-          playbackUrl: mediaUrl(row.playback_key),
-          posterUrl: mediaUrl(row.poster_key),
-          durationMs: row.duration_ms,
-          fpsNum: row.fps_num,
-          fpsDen: row.fps_den,
-          width: row.width,
-          height: row.height,
-        },
-        breakdowns: (row.breakdowns as StoredBreakdown[]).map(({ curveImageKey, ...breakdown }) => ({
-          ...breakdown,
-          curveImageUrl: curveImageKey && mediaUrl(curveImageKey),
-        })),
-      };
-    },
+    /** How one of the author's own effects will look, whatever its status. */
+    preview: (authorId: string, id: string) => findOne('e.id = $1 and e.author_id = $2', [id, authorId]),
 
     async listSoftware(): Promise<Software[]> {
       const { rows } = await pool.query<Software>('select slug, name from software order by name');

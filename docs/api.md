@@ -51,24 +51,42 @@ These need a login (401 without one) and only ever touch the caller's own list.
 | `PATCH /me/saved/{slug}` | `tried` | Marks the effect as tried or not |
 | `DELETE /me/saved/{slug}` | | Removes the effect |
 
-## Clips
+## Own effects
 
-These need a login and only ever touch the caller's own clips. Anyone else's clip answers 404.
+These need a login and only ever touch the caller's own effects. Anyone else's effect answers 404.
+
+| Method and path | Result |
+|---|---|
+| `GET /me/effects` | Own effects in every status |
+| `POST /me/effects` | A new draft |
+| `GET /me/effects/{id}` | One effect, as the form needs it |
+| `PUT /me/effects/{id}` | Replaces the whole content |
+| `GET /me/effects/{id}/preview` | How the effect page will look |
+| `POST /me/effects/{id}/submit` | Sends a draft for review. Needs a clip and steps |
+| `DELETE /me/effects/{id}` | Deletes the effect |
+
+The status goes from `DRAFT` to `IN_REVIEW` to `PUBLISHED`. Changing a published effect sends it back
+to `IN_REVIEW`, except for admins. An effect that an admin `REMOVED` can no longer be changed.
+
+## Uploads
+
+These need a login and only ever touch the caller's own files. Anyone else's file answers 404.
 
 | Method and path | Body | Result |
 |---|---|---|
-| `GET /media` | | Own clips, newest first |
-| `POST /media` | `fileName`, `sizeBytes`, `rightsConfirmed: true` | A new clip and an `uploadUrl` |
-| `POST /media/{id}/complete` | | Queues the clip once the file has arrived |
-| `GET /media/{id}` | | One clip with its status |
+| `GET /media` | | Own clips, newest first. Speed curve pictures are not listed |
+| `POST /media` | `kind`, `fileName`, `sizeBytes`, `rightsConfirmed: true` | A new upload and an `uploadUrl` |
+| `POST /media/{id}/complete` | | Queues the upload once the file has arrived |
+| `GET /media/{id}` | | One upload with its status |
 | `POST /media/{id}/retry` | | Tries again after a `TEMPORARY` problem |
-| `DELETE /media/{id}` | | Deletes the clip and its files, unless an effect uses it |
+| `DELETE /media/{id}` | | Deletes the upload and its files, unless an effect uses it |
 
 To upload, `PUT` the file to `uploadUrl` within ten minutes. The link only accepts a file of exactly
-`sizeBytes`. Clips may be MP4, MOV or WebM, up to 15 seconds and 50 MB.
+`sizeBytes`. A `CLIP` may be MP4, MOV or WebM, up to 15 seconds and 50 MB. A
+`CURVE_IMAGE` may be PNG, JPEG or WebP, up to 5 MB.
 
 The status goes from `AWAITING_UPLOAD` to `QUEUED`, `PROCESSING`, and then `READY` or `FAILED`. A failed
-clip has a `problem`.
+upload has a `problem`.
 
 ## Errors and formats
 

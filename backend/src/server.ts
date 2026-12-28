@@ -11,7 +11,7 @@ const server = createApp(pool, {
   sessionSecret: config.sessionSecret,
   secureCookies: config.production,
   proxies: config.proxies,
-  limits: { failedLogins: 10, registrations: 10, uploadsPerHour: 20 },
+  limits: { failedLogins: 10, registrations: 10, uploadsPerHour: 40, postsPerHour: 20 },
   storage: createStorage(config.storage),
 }).listen(config.port, (error) => {
   if (error) throw error;

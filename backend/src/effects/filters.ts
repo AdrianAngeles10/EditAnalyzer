@@ -1,8 +1,8 @@
 import { z } from 'zod';
 import type { Difficulty, EffectType } from '../../../frontend/src/api/types.ts';
 
-const types = ['TRANSITION', 'TEXT', 'CAMERA_MOVE', 'COLOR'] as const satisfies EffectType[];
-const difficulties = ['BEGINNER', 'INTERMEDIATE', 'ADVANCED'] as const satisfies Difficulty[];
+export const types = ['TRANSITION', 'TEXT', 'CAMERA_MOVE', 'COLOR'] as const satisfies EffectType[];
+export const difficulties = ['BEGINNER', 'INTERMEDIATE', 'ADVANCED'] as const satisfies Difficulty[];
 
 export const slugSchema = z.string().max(120).regex(/^[a-z0-9]+(-[a-z0-9]+)*$/);
 

@@ -229,6 +229,7 @@ describe('GET /api/effects/:slug', () => {
       summary: 'Test summary',
       type: 'TRANSITION',
       placeholder: false,
+      author: null,
       otherNames: ['first name', 'second name'],
       clip: {
         playbackUrl: 'https://media.test/full.mp4',

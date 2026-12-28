@@ -1,5 +1,7 @@
 import express, { type RequestHandler } from 'express';
 import type { Pool } from 'pg';
+import { createAuthorRepository } from './effects/author-repository.ts';
+import { authorRoutes } from './effects/author-routes.ts';
 import { createEffectRepository } from './effects/repository.ts';
 import { effectRoutes } from './effects/routes.ts';
 import { handleErrors, HttpError } from './errors.ts';
@@ -9,7 +11,7 @@ import { createSavedRepository } from './saved/repository.ts';
 import { savedRoutes } from './saved/routes.ts';
 import { createUserRepository } from './users/repository.ts';
 import { authRoutes, type AuthLimits } from './users/routes.ts';
-import { loadUser, sameSiteOnly, sessions } from './users/session.ts';
+import { loadUser, requireUser, sameSiteOnly, sessions } from './users/session.ts';
 
 export interface AppOptions {
   mediaBaseUrl: string;
@@ -17,7 +19,7 @@ export interface AppOptions {
   secureCookies: boolean;
   /** How many proxies stand in front of the API. Needed to see the visitor's real address. */
   proxies: number;
-  limits: AuthLimits & { uploadsPerHour: number };
+  limits: AuthLimits & { uploadsPerHour: number; postsPerHour: number };
   storage: UploadStorage;
 }
 
@@ -39,17 +41,24 @@ export function createApp(pool: Pool, options: AppOptions) {
     response.json({ status: 'ok' });
   });
 
-  app.use('/api', effectRoutes(createEffectRepository(pool, options.mediaBaseUrl)));
+  const effects = createEffectRepository(pool, options.mediaBaseUrl);
+  app.use('/api', effectRoutes(effects));
 
   app.use(
     ['/api/auth', '/api/me', '/api/media'],
     neverCache,
     sameSiteOnly,
-    express.json({ limit: '20kb' }),
     sessions(pool, options.sessionSecret, options.secureCookies),
     loadUser(users),
   );
+  // A long effect is bigger than any other request, so only this address allows it, after a login.
+  app.use('/api/me/effects', requireUser, express.json({ limit: '500kb' }));
+  app.use('/api', express.json({ limit: '20kb' }));
   app.use('/api/auth', authRoutes(users, options.limits));
+  app.use(
+    '/api/me/effects',
+    authorRoutes(createAuthorRepository(pool, options.mediaBaseUrl), effects, options.limits.postsPerHour),
+  );
   app.use('/api/me/saved', savedRoutes(createSavedRepository(pool, options.mediaBaseUrl)));
   app.use(
     '/api/media',
