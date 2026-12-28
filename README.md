@@ -2,8 +2,8 @@
 
 Look up how a video editing effect is done, even when you don't know its name.
 
-In development. Browsing, search, the frame-by-frame player, accounts and
-saved effects work, using placeholder effects.
+In development. Browsing, search, the frame-by-frame player, accounts,
+saved effects and clip uploads work, using placeholder effects.
 
 ## Run it
 
@@ -12,7 +12,7 @@ You need [Node.js](https://nodejs.org) 22.18 or newer and [Docker Desktop](https
 The first time, from the project folder:
 
 ```
-docker compose up -d --wait
+docker compose up -d --build --wait
 cd backend
 npm ci
 npm run db:setup
@@ -34,7 +34,7 @@ npm run dev
 
 Open http://localhost:5173.
 
-After that, `docker compose up -d --wait` and the two `npm run dev` commands are enough. Run
+After that, `docker compose up -d --build --wait` and the two `npm run dev` commands are enough. Run
 `npm run db:setup` again when new migrations arrive.
 
 ## Manage accounts
@@ -57,6 +57,7 @@ The second one prints a new password and logs the person out everywhere.
 | `backend/placeholder/` | Placeholder effects for development |
 | `frontend/` | Website in React and TypeScript |
 | `docs/api.md` | API reference |
+| `storage/` | Access rules for the local clip storage |
 | `scripts/` | Generates the placeholder clips (needs FFmpeg) |
 
 ## Checks
@@ -66,7 +67,22 @@ The second one prints a new password and logs the person out everywhere.
 | `backend/` | `npm run typecheck`, `npm run lint`, `npm test` |
 | `frontend/` | `npm run lint`, `npm test`, `npm run build` |
 
-The backend tests start their own PostgreSQL in Docker, so Docker must be running.
+The backend tests start their own database and storage in Docker, so Docker must be running. The
+video tests need FFmpeg on Linux and are skipped elsewhere. GitHub Actions runs all of them.
+
+## Uploads
+
+The browser sends a clip straight to storage. The API then adds a job to the database, and the
+worker, which runs in Docker, checks the clip, encodes it again and publishes the result. Jobs stay
+in the database, so a restart does not lose them. If a worker dies, another run takes the job over
+after about a minute.
+
+```
+npm run upload:check          # in backend/: sends a test clip through all of it
+docker compose logs -f worker # shows what the worker is doing
+```
+
+After changing code in `backend/`, run `docker compose up -d --build --wait` to update the worker.
 
 ## Search score
 
