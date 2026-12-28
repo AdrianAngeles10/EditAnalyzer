@@ -13,3 +13,6 @@ coverage/
 .vscode/
 .DS_Store
 Thumbs.db
+
+# Local screenshots
+Claude outputs/
