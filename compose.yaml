@@ -1,0 +1,20 @@
+# Database for local development. The password only protects a database on your own computer.
+services:
+  database:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: editoranalyzer
+      POSTGRES_PASSWORD: local-only
+      POSTGRES_DB: editoranalyzer
+    ports:
+      - '127.0.0.1:5432:5432'
+    volumes:
+      - database:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U editoranalyzer']
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  database:
