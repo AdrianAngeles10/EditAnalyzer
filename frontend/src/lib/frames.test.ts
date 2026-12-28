@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { frameAt, frameCount, frameStartMs, seekTime, stepFrames } from './frames';
+import { frameAt, frameCount, frameOfMs, frameStartMs, seekTime, stepFrames } from './frames';
 
 const clips = [
   { name: '24', durationMs: 3000, fpsNum: 24, fpsDen: 1 },
@@ -25,6 +25,7 @@ describe('frames', () => {
     for (let frame = 0; frame < frameCount(clip); frame++) {
       const step = { startMs: frameStartMs(clip, frame), endMs: frameStartMs(clip, frame + 1) };
       expect(stepFrames(clip, step)).toEqual({ first: frame, last: frame });
+      expect(frameOfMs(clip, step.startMs)).toBe(frame);
     }
   });
 

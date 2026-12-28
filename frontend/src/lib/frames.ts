@@ -43,6 +43,9 @@ export function frameStartMs(clip: Timing, frame: number): number {
   return Math.min(Math.floor((frame * 1000) / framesPerSecond(clip)), clip.durationMs);
 }
 
+/** The frame that a time stored by frameStartMs stands for. */
+export const frameOfMs = (clip: Timing, ms: number) => stepFrames(clip, { startMs: ms, endMs: ms + 1 }).first;
+
 export function formatTime(ms: number): string {
   return `${(ms / 1000).toFixed(2)}s`;
 }

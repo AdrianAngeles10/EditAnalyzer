@@ -1,5 +1,5 @@
 import type { Clip, Step } from '../api/types';
-import { formatTime, frameCount } from '../lib/frames';
+import { formatTime, frameCount, frameOfMs } from '../lib/frames';
 
 interface Props {
   clip: Clip;
@@ -8,6 +8,8 @@ interface Props {
   activeStep: number | null;
   onSeek: (frame: number) => void;
   onSelectStep: (step: Step) => void;
+  /** A moment to point out, in milliseconds. */
+  markMs?: number;
 }
 
 /** Places overlapping steps on separate rows, the way tracks work in an editing program. */
@@ -21,7 +23,7 @@ function toTracks(steps: Step[]): Step[][] {
   return tracks;
 }
 
-export function Timeline({ clip, steps, frame, activeStep, onSeek, onSelectStep }: Props) {
+export function Timeline({ clip, steps, frame, activeStep, onSeek, onSelectStep, markMs }: Props) {
   const total = frameCount(clip);
   const percent = (ms: number) => (Math.min(ms, clip.durationMs) / clip.durationMs) * 100;
 
@@ -59,6 +61,18 @@ export function Timeline({ clip, steps, frame, activeStep, onSeek, onSelectStep 
             ))}
           </div>
         ))}
+        {markMs !== undefined && (
+          <button
+            type="button"
+            className="mark"
+            // Late in the clip the label goes to the left of its moment, so it stays on the timeline.
+            data-side={percent(markMs) > 60 ? 'left' : 'right'}
+            style={{ left: `${percent(markMs)}%` }}
+            onClick={() => onSeek(frameOfMs(clip, markMs))}
+          >
+            Marked moment
+          </button>
+        )}
         <div className="playhead" style={{ left: `${((frame + 0.5) / total) * 100}%` }} />
       </div>
     </div>

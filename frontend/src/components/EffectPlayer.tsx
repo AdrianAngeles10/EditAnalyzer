@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import type { Clip, Step } from '../api/types';
-import { clampFrame, formatTime, frameAt, frameCount, seekTime, stepFrames } from '../lib/frames';
+import { clampFrame, formatTime, frameAt, frameCount, frameOfMs, seekTime, stepFrames } from '../lib/frames';
 import { Timeline } from './Timeline';
 
 const SPEEDS = [0.1, 0.25, 0.5, 1];
@@ -10,28 +10,34 @@ type LoopMode = 'off' | 'clip' | 'step';
 interface Props {
   title: string;
   clip: Clip;
-  steps: Step[];
+  steps?: Step[];
   /** The step chosen by the visitor, or null when none is. */
-  selected: number | null;
-  onSelect: (position: number) => void;
+  selected?: number | null;
+  onSelect?: (position: number) => void;
   onActiveStepChange?: (position: number | null) => void;
   /** Reports the frame on screen, for example to set the time of a step. */
   onFrameChange?: (frame: number) => void;
+  /** A moment to point out, in milliseconds. The player opens there. */
+  markMs?: number;
 }
+
+const NO_STEPS: Step[] = [];
 
 export function EffectPlayer({
   title,
   clip,
-  steps,
-  selected,
+  steps = NO_STEPS,
+  selected = null,
   onSelect,
   onActiveStepChange,
   onFrameChange,
+  markMs,
 }: Props) {
   const video = useRef<HTMLVideoElement>(null);
   // The frame we last asked for. Seeking takes a moment, so fast key presses count from here.
-  const target = useRef(0);
-  const [frame, setFrame] = useState(0);
+  const [firstFrame] = useState(() => (markMs === undefined ? 0 : frameOfMs(clip, markMs)));
+  const target = useRef(firstFrame);
+  const [frame, setFrame] = useState(firstFrame);
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState(1);
   const [loop, setLoop] = useState<LoopMode>('clip');
@@ -107,7 +113,7 @@ export function EffectPlayer({
   };
 
   const selectStep = (step: Step) => {
-    onSelect(step.position);
+    onSelect?.(step.position);
     showFrame(stepFrames(clip, step).first);
   };
 
@@ -158,6 +164,7 @@ export function EffectPlayer({
         activeStep={activeStep}
         onSeek={goTo}
         onSelectStep={selectStep}
+        markMs={markMs}
       />
 
       <div className="transport">
@@ -188,9 +195,11 @@ export function EffectPlayer({
           Loop
           <select value={loop} onChange={(event) => setLoop(event.target.value as LoopMode)}>
             <option value="clip">Whole clip</option>
-            <option value="step" disabled={!selectedStep}>
-              {selectedStep ? `Step ${selectedStep.position}` : 'Step (choose one first)'}
-            </option>
+            {steps.length > 0 && (
+              <option value="step" disabled={!selectedStep}>
+                {selectedStep ? `Step ${selectedStep.position}` : 'Step (choose one first)'}
+              </option>
+            )}
             <option value="off">Off</option>
           </select>
         </label>
