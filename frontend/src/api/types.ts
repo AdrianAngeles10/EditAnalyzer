@@ -1,0 +1,65 @@
+export const EFFECT_TYPES = ['TRANSITION', 'TEXT', 'CAMERA_MOVE', 'COLOR'] as const;
+export type EffectType = (typeof EFFECT_TYPES)[number];
+
+export const DIFFICULTIES = ['BEGINNER', 'INTERMEDIATE', 'ADVANCED'] as const;
+export type Difficulty = (typeof DIFFICULTIES)[number];
+
+export interface Software {
+  slug: string;
+  name: string;
+}
+
+export interface EffectCard {
+  slug: string;
+  title: string;
+  type: EffectType;
+  placeholder: boolean;
+  previewUrl: string;
+  posterUrl: string;
+  software: (Software & { difficulty: Difficulty })[];
+}
+
+export interface EffectPage {
+  items: EffectCard[];
+  page: number;
+  pageSize: number;
+  totalItems: number;
+  totalPages: number;
+}
+
+export interface Clip {
+  playbackUrl: string;
+  posterUrl: string;
+  durationMs: number;
+  fpsNum: number;
+  fpsDen: number;
+  width: number;
+  height: number;
+}
+
+export interface Step {
+  position: number;
+  title: string;
+  body: string;
+  startMs: number;
+  endMs: number;
+  settings: { name: string; value: string }[];
+}
+
+export interface Breakdown {
+  software: Software;
+  difficulty: Difficulty;
+  curveImageUrl: string | null;
+  steps: Step[];
+}
+
+export interface EffectDetail {
+  slug: string;
+  title: string;
+  summary: string;
+  type: EffectType;
+  placeholder: boolean;
+  otherNames: string[];
+  clip: Clip;
+  breakdowns: Breakdown[];
+}
