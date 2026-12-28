@@ -1,10 +1,11 @@
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { Pool } from 'pg';
+import type { Pool, PoolClient } from 'pg';
 import type { ClipProcessor } from '../media/process-clip.ts';
-import { ClipError, MAX_CLIP_BYTES } from '../media/rules.ts';
-import { mediaFolder, uploadFolder, uploadKey, type Storage } from '../media/storage.ts';
+import type { ImageProcessor } from '../media/process-image.ts';
+import { FileError, MAX_CLIP_BYTES, MAX_IMAGE_BYTES } from '../media/rules.ts';
+import { clipFolder, imageFolder, uploadFolder, uploadKey, type Storage } from '../media/storage.ts';
 import { createQueue, HOLD_SECONDS, MAX_ATTEMPTS, type Job } from './queue.ts';
 
 export type WorkerStorage = Pick<Storage, 'downloadUpload' | 'publish' | 'deleteUploads' | 'deleteMedia'>;
@@ -12,12 +13,26 @@ export type WorkerStorage = Pick<Storage, 'downloadUpload' | 'publish' | 'delete
 export interface JobTools {
   pool: Pool;
   storage: WorkerStorage;
-  process: ClipProcessor;
+  processClip: ClipProcessor;
+  processImage: ImageProcessor;
   log?: (message: string) => void;
 }
 
+/** What processing one upload produced: files to publish, and how to record them. */
+interface Product {
+  files: { name: string; path: string; contentType: string }[];
+  /** Runs once every file is published. Must only touch a record that is still being processed. */
+  save: (client: PoolClient, keyOf: (name: string) => string) => Promise<{ rowCount: number | null }>;
+}
+
 /** Runs one job if there is one due. Returns false when there was nothing to do. */
-export async function runNextJob({ pool, storage, process, log = () => undefined }: JobTools): Promise<boolean> {
+export async function runNextJob({
+  pool,
+  storage,
+  processClip,
+  processImage,
+  log = () => undefined,
+}: JobTools): Promise<boolean> {
   const queue = createQueue(pool);
   const job = await queue.take();
   if (!job) return false;
@@ -28,16 +43,17 @@ export async function runNextJob({ pool, storage, process, log = () => undefined
   const heartbeat = setInterval(() => void queue.renew(job).catch(() => undefined), (HOLD_SECONDS * 1000) / 3);
   try {
     if (crashedTooOften) throw new Error('The worker stopped during every attempt.');
-    if (job.type === 'PROCESS_CLIP') await makeClip(job);
+    if (job.type === 'PROCESS_CLIP') await processUpload(job, clipFolder(job.mediaId), MAX_CLIP_BYTES, makeClip);
+    else if (job.type === 'PROCESS_IMAGE') await processUpload(job, imageFolder(job.mediaId), MAX_IMAGE_BYTES, makeImage);
     else await deleteFiles(job);
     log(`${job.type} ${job.mediaId}: done`);
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
-    const problem = error instanceof ClipError ? error.problem : null;
+    const problem = error instanceof FileError ? error.problem : null;
     if (problem || job.attempts >= MAX_ATTEMPTS) {
       log(`${job.type} ${job.mediaId}: gave up. ${reason}`);
       await queue.fail(job, reason, async (client) => {
-        if (job.type !== 'PROCESS_CLIP') return;
+        if (job.type === 'DELETE_FILES') return;
         await client.query(
           `update media_assets set status = 'FAILED', error_code = $2 where id = $1 and status <> 'REMOVED'`,
           [job.mediaId, problem ?? 'TEMPORARY'],
@@ -52,48 +68,80 @@ export async function runNextJob({ pool, storage, process, log = () => undefined
   }
   return true;
 
-  async function makeClip({ mediaId, lock }: Job) {
+  async function processUpload(
+    { mediaId, lock }: Job,
+    publicFolder: string,
+    maxBytes: number,
+    make: (mediaId: string, original: string, folder: string) => Promise<Product>,
+  ) {
     const { rowCount } = await pool.query(
       `update media_assets set status = 'PROCESSING' where id = $1 and status in ('QUEUED', 'PROCESSING')`,
       [mediaId],
     );
-    // The owner deleted the clip while the job was waiting.
+    // The owner deleted the upload while the job was waiting.
     if (rowCount === 0) return void (await queue.finish(job!, async () => undefined));
 
-    const folder = await mkdtemp(join(tmpdir(), 'clip-'));
+    const folder = await mkdtemp(join(tmpdir(), 'upload-'));
     // Each attempt writes to its own place, so two workers can never mix their files.
-    const keys = `${mediaFolder(mediaId)}/${lock}`;
+    const attemptFolder = `${publicFolder}/${lock}`;
+    const keyOf = (name: string) => `${attemptFolder}/${name}`;
     let kept = false;
     try {
       const original = join(folder, 'original');
-      await storage.downloadUpload(uploadKey(mediaId), original, MAX_CLIP_BYTES);
-      const clip = await process(original, folder);
-      await storage.publish(`${keys}/playback.mp4`, clip.playbackFile, 'video/mp4');
-      await storage.publish(`${keys}/preview.mp4`, clip.previewFile, 'video/mp4');
-      await storage.publish(`${keys}/poster.jpg`, clip.posterFile, 'image/jpeg');
-
+      await storage.downloadUpload(uploadKey(mediaId), original, maxBytes);
+      const product = await make(mediaId, original, folder);
+      for (const { name, path, contentType } of product.files) await storage.publish(keyOf(name), path, contentType);
       await queue.finish(job!, async (client) => {
-        const saved = await client.query(
+        kept = (await product.save(client, keyOf)).rowCount === 1;
+      });
+    } finally {
+      await rm(folder, { recursive: true, force: true });
+      if (!kept) {
+        await storage.deleteMedia(attemptFolder).catch((error) => log(`Could not clean up ${attemptFolder}: ${error}`));
+      }
+    }
+    // The original is no longer needed. If this fails, deleting the upload later removes it too.
+    if (kept) await storage.deleteUploads(uploadFolder(mediaId)).catch((error) => log(`Original kept: ${error}`));
+  }
+
+  async function makeClip(mediaId: string, original: string, folder: string): Promise<Product> {
+    const clip = await processClip(original, folder);
+    return {
+      files: [
+        { name: 'playback.mp4', path: clip.playbackFile, contentType: 'video/mp4' },
+        { name: 'preview.mp4', path: clip.previewFile, contentType: 'video/mp4' },
+        { name: 'poster.jpg', path: clip.posterFile, contentType: 'image/jpeg' },
+      ],
+      save: (client, keyOf) =>
+        client.query(
           `update media_assets
            set status = 'READY', error_code = null, playback_key = $2, preview_key = $3, poster_key = $4,
                duration_ms = $5, fps_num = $6, fps_den = $7, width = $8, height = $9
            where id = $1 and status = 'PROCESSING'`,
-          [mediaId, `${keys}/playback.mp4`, `${keys}/preview.mp4`, `${keys}/poster.jpg`,
+          [mediaId, keyOf('playback.mp4'), keyOf('preview.mp4'), keyOf('poster.jpg'),
             clip.durationMs, clip.fpsNum, clip.fpsDen, clip.width, clip.height],
-        );
-        kept = saved.rowCount === 1;
-      });
-    } finally {
-      await rm(folder, { recursive: true, force: true });
-      if (!kept) await storage.deleteMedia(keys).catch((error) => log(`Could not clean up ${keys}: ${error}`));
-    }
-    // The original is no longer needed. If this fails, deleting the clip later removes it too.
-    if (kept) await storage.deleteUploads(uploadFolder(mediaId)).catch((error) => log(`Original kept: ${error}`));
+        ),
+    };
+  }
+
+  async function makeImage(mediaId: string, original: string, folder: string): Promise<Product> {
+    const image = await processImage(original, folder);
+    return {
+      files: [{ name: 'picture.png', path: image.file, contentType: 'image/png' }],
+      save: (client, keyOf) =>
+        client.query(
+          `update media_assets
+           set status = 'READY', error_code = null, image_key = $2, width = $3, height = $4
+           where id = $1 and status = 'PROCESSING'`,
+          [mediaId, keyOf('picture.png'), image.width, image.height],
+        ),
+    };
   }
 
   async function deleteFiles({ mediaId }: Job) {
     await storage.deleteUploads(uploadFolder(mediaId));
-    await storage.deleteMedia(mediaFolder(mediaId));
+    await storage.deleteMedia(clipFolder(mediaId));
+    await storage.deleteMedia(imageFolder(mediaId));
     // Deleting the record also deletes its jobs, this one included.
     await queue.finish(job!, async (client) => {
       await client.query(`delete from media_assets where id = $1 and status = 'REMOVED'`, [mediaId]);
@@ -101,12 +149,15 @@ export async function runNextJob({ pool, storage, process, log = () => undefined
   }
 }
 
-/** Removes uploads that were started a day ago and never finished. */
+/** Removes uploads that were never finished, and pictures that no effect uses, after a day. */
 export async function removeAbandonedUploads(pool: Pool) {
   await pool.query(
     `with abandoned as (
-       update media_assets set status = 'REMOVED'
-       where status = 'AWAITING_UPLOAD' and created_at < now() - interval '1 day'
+       update media_assets m set status = 'REMOVED'
+       where m.created_at < now() - interval '1 day' and m.owner_id is not null
+         and (m.status = 'AWAITING_UPLOAD'
+              or (m.kind = 'CURVE_IMAGE' and m.status in ('READY', 'FAILED')
+                  and not exists (select 1 from breakdowns b where b.curve_image_id = m.id)))
        returning id
      )
      insert into jobs (type, media_id) select 'DELETE_FILES', id from abandoned on conflict do nothing`,

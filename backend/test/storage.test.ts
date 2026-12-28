@@ -25,6 +25,7 @@ afterAll(() => rm(folder, { recursive: true }));
 const address = (path: string) => `${inject('storageEndpoint')}/${path}`;
 
 it('accepts an upload of exactly the promised size', async () => {
+  await storage.deleteUploads('size'); // In case your own storage still has it from an earlier run.
   const link = await storage.uploadLink('size/original', 5);
   expect((await fetch(link, { method: 'PUT', body: 'too long' })).status).toBe(403);
   expect(await storage.uploadSize('size/original')).toBeNull();

@@ -27,21 +27,21 @@ try {
   const file = await readFile(
     new URL('../../../frontend/public/media/placeholder/pixel-block-transition.mp4', import.meta.url),
   );
-  const { id } = await media.start(ownerId, 'check.mp4', file.length);
+  const { id } = await media.start(ownerId, 'CLIP', 'check.mp4', file.length);
   const link = await storage.uploadLink(uploadKey(id), file.length);
   const sent = await fetch(link, { method: 'PUT', body: file });
   if (!sent.ok) throw new Error(`Storage refused the upload with status ${sent.status}`);
   await media.queue(ownerId, id, 'AWAITING_UPLOAD');
 
-  let clip = await media.find(ownerId, id);
-  for (let waited = 0; clip && !['READY', 'FAILED'].includes(clip.status); waited++) {
-    if (waited === WAIT_SECONDS) throw new Error(`Still ${clip.status} after ${WAIT_SECONDS} seconds. Is the worker running?`);
+  let upload = (await media.find(ownerId, id))?.upload;
+  for (let waited = 0; upload && !['READY', 'FAILED'].includes(upload.status); waited++) {
+    if (waited === WAIT_SECONDS) throw new Error(`Still ${upload.status} after ${WAIT_SECONDS} seconds. Is the worker running?`);
     await sleep(1000);
-    clip = await media.find(ownerId, id);
+    upload = (await media.find(ownerId, id))?.upload;
   }
-  if (!clip?.preview) throw new Error(`The clip failed: ${clip?.problem}`);
+  if (!upload?.clip) throw new Error(`The clip failed: ${upload?.problem}`);
 
-  for (const url of Object.values(clip.preview)) {
+  for (const url of [upload.clip.playbackUrl, upload.clip.previewUrl, upload.clip.posterUrl]) {
     const response = await fetch(url);
     if (!response.ok) throw new Error(`${url} answered with status ${response.status}`);
   }

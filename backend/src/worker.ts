@@ -3,6 +3,7 @@ import { loadConfig } from './config.ts';
 import { createPool } from './db/pool.ts';
 import { removeAbandonedUploads, runNextJob } from './jobs/run.ts';
 import { processClip } from './media/process-clip.ts';
+import { processImage } from './media/process-image.ts';
 import { createStorage } from './media/storage.ts';
 
 const IDLE_MS = 1000;
@@ -33,7 +34,7 @@ while (!stopping.signal.aborted) {
       await removeAbandonedUploads(pool);
       lastSweep = Date.now();
     }
-    if (!(await runNextJob({ pool, storage, process: processClip, log }))) wait = IDLE_MS;
+    if (!(await runNextJob({ pool, storage, processClip, processImage, log }))) wait = IDLE_MS;
   } catch (error) {
     // For example the database is restarting, or its tables do not exist yet.
     log(`Waiting: ${error instanceof Error ? error.message || error.name : error}`);

@@ -13,7 +13,7 @@ import {
   S3Client,
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
-import { ClipError } from './rules.ts';
+import { FileError } from './rules.ts';
 
 export interface StorageConfig {
   endpoint: string;
@@ -78,7 +78,7 @@ export function createStorage(config: StorageConfig) {
       const limit = new Transform({
         transform(chunk: Buffer, _encoding, done) {
           received += chunk.length;
-          if (received > maxBytes) done(new ClipError('TOO_BIG', `more than ${maxBytes} bytes`));
+          if (received > maxBytes) done(new FileError('TOO_BIG', `more than ${maxBytes} bytes`));
           else done(null, chunk);
         },
       });
@@ -121,4 +121,5 @@ export type Storage = ReturnType<typeof createStorage>;
 /** Everything of one upload sits under its ID, so it can be found and deleted as a whole. */
 export const uploadFolder = (mediaId: string) => mediaId;
 export const uploadKey = (mediaId: string) => `${uploadFolder(mediaId)}/original`;
-export const mediaFolder = (mediaId: string) => `clips/${mediaId}`;
+export const clipFolder = (mediaId: string) => `clips/${mediaId}`;
+export const imageFolder = (mediaId: string) => `images/${mediaId}`;

@@ -1,4 +1,17 @@
-import type { EffectDetail, EffectPage, SavedPage, SavedState, Software, StartedUpload, UploadedClip, User } from './types';
+import type {
+  EffectDetail,
+  EffectDraft,
+  EffectPage,
+  OwnEffect,
+  OwnEffectSummary,
+  SavedPage,
+  SavedState,
+  Software,
+  StartedUpload,
+  Upload,
+  UploadKind,
+  User,
+} from './types';
 
 export interface FieldError {
   field: string;
@@ -83,11 +96,13 @@ export const changeSaved = (slug: string, change: Partial<SavedState>) =>
     : send<SavedState>(change.saved ? 'PUT' : 'DELETE', savedPath(slug));
 
 export const fetchClips = async (signal?: AbortSignal) =>
-  (await get<{ items: UploadedClip[] }>('/media', signal)).items;
+  (await get<{ items: Upload[] }>('/media', signal)).items;
 
-export const retryClip = (id: string) => send<UploadedClip>('POST', `/media/${id}/retry`);
+export const fetchUpload = (id: string, signal?: AbortSignal) => get<Upload>(`/media/${id}`, signal);
 
-export const deleteClip = (id: string) => send<void>('DELETE', `/media/${id}`);
+export const retryUpload = (id: string) => send<Upload>('POST', `/media/${id}/retry`);
+
+export const deleteUpload = (id: string) => send<void>('DELETE', `/media/${id}`);
 
 /** Sends the file straight to storage. fetch() cannot report upload progress, so this uses XHR. */
 function sendFile(url: string, file: File, onProgress: (share: number) => void, signal: AbortSignal) {
@@ -104,13 +119,35 @@ function sendFile(url: string, file: File, onProgress: (share: number) => void, 
   });
 }
 
-export async function uploadClip(file: File, onProgress: (share: number) => void, signal: AbortSignal) {
-  const { clip, uploadUrl } = await send<StartedUpload>(
+/** Only call this after the person confirmed that they may share the file. */
+export async function uploadFile(
+  kind: UploadKind,
+  file: File,
+  signal: AbortSignal,
+  onProgress: (share: number) => void = () => undefined,
+) {
+  const { upload, uploadUrl } = await send<StartedUpload>(
     'POST',
     '/media',
-    { fileName: file.name.slice(-200), sizeBytes: file.size, rightsConfirmed: true },
+    { kind, fileName: file.name.slice(-200), sizeBytes: file.size, rightsConfirmed: true },
     signal,
   );
   await sendFile(uploadUrl, file, onProgress, signal);
-  return send<UploadedClip>('POST', `/media/${clip.id}/complete`);
+  return send<Upload>('POST', `/media/${upload.id}/complete`);
 }
+
+export const fetchOwnEffects = async (signal?: AbortSignal) =>
+  (await get<{ items: OwnEffectSummary[] }>('/me/effects', signal)).items;
+
+export const fetchOwnEffect = (id: string, signal?: AbortSignal) =>
+  get<OwnEffect>(`/me/effects/${encodeURIComponent(id)}`, signal);
+
+export const fetchOwnPreview = (id: string, signal?: AbortSignal) =>
+  get<EffectDetail>(`/me/effects/${encodeURIComponent(id)}/preview`, signal);
+
+export const saveEffect = (id: string | null, draft: EffectDraft) =>
+  id ? send<OwnEffect>('PUT', `/me/effects/${id}`, draft) : send<OwnEffect>('POST', '/me/effects', draft);
+
+export const submitEffect = (id: string) => send<OwnEffect>('POST', `/me/effects/${id}/submit`);
+
+export const deleteEffect = (id: string) => send<void>('DELETE', `/me/effects/${id}`);

@@ -4,7 +4,8 @@ import { createPool } from '../src/db/pool.ts';
 import { addJob, createQueue } from '../src/jobs/queue.ts';
 import { removeAbandonedUploads, runNextJob, type WorkerStorage } from '../src/jobs/run.ts';
 import type { ClipProcessor } from '../src/media/process-clip.ts';
-import { ClipError } from '../src/media/rules.ts';
+import type { ImageProcessor } from '../src/media/process-image.ts';
+import { FileError } from '../src/media/rules.ts';
 
 let pool: Pool;
 let ownerId: string;
@@ -16,8 +17,9 @@ const storage = {
   deleteMedia: vi.fn<WorkerStorage['deleteMedia']>(),
 };
 const process = vi.fn<ClipProcessor>();
+const processImage = vi.fn<ImageProcessor>();
 
-const run = () => runNextJob({ pool, storage, process });
+const run = () => runNextJob({ pool, storage, processClip: process, processImage });
 
 beforeAll(() => {
   pool = createPool(inject('databaseUrl'));
@@ -27,11 +29,12 @@ afterAll(() => pool.end());
 
 beforeEach(async () => {
   await pool.query('truncate users, media_assets restart identity cascade');
+  await pool.query('truncate effects restart identity cascade');
   const { rows } = await pool.query(
     `insert into users (email, username, password_hash) values ('sam@example.com', 'sam', 'x') returning id`,
   );
   ownerId = rows[0].id;
-  for (const mock of [...Object.values(storage), process]) mock.mockReset();
+  for (const mock of [...Object.values(storage), process, processImage]) mock.mockReset();
   for (const mock of Object.values(storage)) mock.mockResolvedValue(undefined);
   process.mockResolvedValue({
     playbackFile: 'a', previewFile: 'b', posterFile: 'c',
@@ -100,11 +103,24 @@ describe('processing a clip', () => {
 
   it('does not try again when the file itself is the problem', async () => {
     const id = await addClip();
-    process.mockRejectedValue(new ClipError('TOO_LONG', '20 seconds'));
+    process.mockRejectedValue(new FileError('TOO_LONG', '20 seconds'));
     await run();
     expect(await clip(id)).toMatchObject({ status: 'FAILED', error_code: 'TOO_LONG' });
     expect(await jobs()).toMatchObject([{ status: 'FAILED', attempts: 1 }]);
   });
+});
+
+it('processes a speed curve picture', async () => {
+  processImage.mockResolvedValue({ file: 'p', width: 640, height: 400 });
+  const { rows } = await pool.query(
+    `insert into media_assets (kind, owner_id, status, file_name, size_bytes, rights_confirmed_at)
+     values ('CURVE_IMAGE', $1, 'QUEUED', 'curve.png', 100, now()) returning id`,
+    [ownerId],
+  );
+  await addJob(pool, 'PROCESS_IMAGE', rows[0].id);
+  await run();
+  expect(await clip(rows[0].id)).toMatchObject({ status: 'READY', width: 640 });
+  expect((await clip(rows[0].id)).image_key).toMatch(/^images\/.+\/picture\.png$/);
 });
 
 describe('when workers stop or compete', () => {
@@ -190,6 +206,24 @@ describe('deleting', () => {
     await run();
     expect((await clip(id)).status).toBe('REMOVED');
     expect(storage.deleteMedia).toHaveBeenCalledOnce();
+  });
+
+  it('removes old pictures that no effect uses', async () => {
+    await pool.query(
+      `insert into media_assets (kind, owner_id, file_name, rights_confirmed_at, image_key, width, height, created_at)
+       values ('CURVE_IMAGE', $1, 'unused', now(), 'a', 1, 1, now() - interval '2 days'),
+              ('CURVE_IMAGE', $1, 'used', now(), 'b', 1, 1, now() - interval '2 days'),
+              ('CURVE_IMAGE', $1, 'recent', now(), 'c', 1, 1, now())`,
+      [ownerId],
+    );
+    await pool.query(
+      `with e as (insert into effects (slug, title, summary, type) values ('e', 'E', 'E', 'TEXT') returning id)
+       insert into breakdowns (effect_id, software_id, difficulty, curve_image_id)
+       select e.id, (select min(id) from software), 'BEGINNER', m.id from e, media_assets m where m.file_name = 'used'`,
+    );
+    await removeAbandonedUploads(pool);
+    const { rows } = await pool.query(`select file_name from media_assets where status = 'REMOVED'`);
+    expect(rows).toEqual([{ file_name: 'unused' }]);
   });
 
   it('removes uploads that were never finished, but only old ones', async () => {

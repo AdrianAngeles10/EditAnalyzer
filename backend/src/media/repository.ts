@@ -1,97 +1,126 @@
-import type { Pool } from 'pg';
-import type { UploadedClip, UploadStatus } from '../../../frontend/src/api/types.ts';
+import type { Pool, PoolClient } from 'pg';
+import type { Upload, UploadKind, UploadStatus } from '../../../frontend/src/api/types.ts';
 import { addJob, inTransaction } from '../jobs/queue.ts';
 
-interface ClipRow {
+interface UploadRow {
   id: string;
+  kind: UploadKind;
   status: UploadStatus;
   file_name: string;
-  error_code: UploadedClip['problem'];
+  error_code: Upload['problem'];
   created_at: Date;
   size_bytes: string;
-  playback_key: string | null;
-  preview_key: string | null;
-  poster_key: string | null;
+  playback_key: string;
+  preview_key: string;
+  poster_key: string;
+  image_key: string;
+  duration_ms: number;
+  fps_num: number;
+  fps_den: number;
+  width: number;
+  height: number;
 }
 
-const COLUMNS = 'id, status, file_name, error_code, created_at, size_bytes, playback_key, preview_key, poster_key';
+const COLUMNS = `id, kind, status, file_name, error_code, created_at, size_bytes, playback_key, preview_key,
+  poster_key, image_key, duration_ms, fps_num, fps_den, width, height`;
 const MAX_LISTED = 200;
+const JOB_FOR = { CLIP: 'PROCESS_CLIP', CURVE_IMAGE: 'PROCESS_IMAGE' } as const;
 
-/** Every query is limited to one person's own clips by owner_id. */
+/**
+ * Hides an upload at once and leaves deleting its files to the worker.
+ * Returns false when an effect still uses it.
+ */
+export async function removeUpload(client: PoolClient, ownerId: string, id: string): Promise<boolean> {
+  // Locked first and checked second: an effect that is being saved right now with this upload holds
+  // the same lock, so the check below sees it.
+  await client.query('select 1 from media_assets where id = $1 for update', [id]);
+  const { rowCount } = await client.query(
+    `update media_assets m set status = 'REMOVED'
+     where id = $2 and owner_id = $1 and status <> 'REMOVED'
+       and not exists (select 1 from effects e where e.clip_id = m.id)
+       and not exists (select 1 from breakdowns b where b.curve_image_id = m.id)`,
+    [ownerId, id],
+  );
+  if (rowCount !== 1) return false;
+  await addJob(client, 'DELETE_FILES', id);
+  return true;
+}
+
+/** Every query is limited to one person's own uploads by owner_id. */
 export function createMediaRepository(pool: Pool, mediaBaseUrl: string) {
-  const toClip = (row: ClipRow): UploadedClip => ({
-    id: row.id,
-    status: row.status,
-    fileName: row.file_name,
-    problem: row.status === 'FAILED' ? row.error_code : null,
-    createdAt: row.created_at.toISOString(),
-    preview:
-      row.status === 'READY'
-        ? {
-            playbackUrl: `${mediaBaseUrl}/${row.playback_key}`,
-            previewUrl: `${mediaBaseUrl}/${row.preview_key}`,
-            posterUrl: `${mediaBaseUrl}/${row.poster_key}`,
-          }
-        : null,
-  });
+  const mediaUrl = (key: string) => `${mediaBaseUrl}/${key}`;
+
+  const toUpload = (row: UploadRow): Upload => {
+    const ready = row.status === 'READY';
+    return {
+      id: row.id,
+      kind: row.kind,
+      status: row.status,
+      fileName: row.file_name,
+      problem: row.status === 'FAILED' ? row.error_code : null,
+      createdAt: row.created_at.toISOString(),
+      clip:
+        ready && row.kind === 'CLIP'
+          ? {
+              playbackUrl: mediaUrl(row.playback_key),
+              previewUrl: mediaUrl(row.preview_key),
+              posterUrl: mediaUrl(row.poster_key),
+              durationMs: row.duration_ms,
+              fpsNum: row.fps_num,
+              fpsDen: row.fps_den,
+              width: row.width,
+              height: row.height,
+            }
+          : null,
+      imageUrl: ready && row.kind === 'CURVE_IMAGE' ? mediaUrl(row.image_key) : null,
+    };
+  };
 
   return {
-    async start(ownerId: string, fileName: string, sizeBytes: number): Promise<UploadedClip> {
-      const { rows } = await pool.query<ClipRow>(
+    async start(ownerId: string, kind: UploadKind, fileName: string, sizeBytes: number): Promise<Upload> {
+      const { rows } = await pool.query<UploadRow>(
         `insert into media_assets (kind, owner_id, status, file_name, size_bytes, rights_confirmed_at)
-         values ('CLIP', $1, 'AWAITING_UPLOAD', $2, $3, now())
+         values ($1, $2, 'AWAITING_UPLOAD', $3, $4, now())
          returning ${COLUMNS}`,
-        [ownerId, fileName, sizeBytes],
+        [kind, ownerId, fileName, sizeBytes],
       );
-      return toClip(rows[0]!);
+      return toUpload(rows[0]!);
     },
 
-    async find(ownerId: string, id: string): Promise<(UploadedClip & { sizeBytes: number }) | null> {
-      const { rows } = await pool.query<ClipRow>(
-        `select ${COLUMNS} from media_assets
-         where id = $2 and owner_id = $1 and kind = 'CLIP' and status <> 'REMOVED'`,
+    async find(ownerId: string, id: string): Promise<{ upload: Upload; sizeBytes: number } | null> {
+      const { rows } = await pool.query<UploadRow>(
+        `select ${COLUMNS} from media_assets where id = $2 and owner_id = $1 and status <> 'REMOVED'`,
         [ownerId, id],
       );
-      return rows[0] ? { ...toClip(rows[0]), sizeBytes: Number(rows[0].size_bytes) } : null;
+      return rows[0] ? { upload: toUpload(rows[0]), sizeBytes: Number(rows[0].size_bytes) } : null;
     },
 
-    async list(ownerId: string): Promise<UploadedClip[]> {
-      const { rows } = await pool.query<ClipRow>(
+    async listClips(ownerId: string): Promise<Upload[]> {
+      const { rows } = await pool.query<UploadRow>(
         `select ${COLUMNS} from media_assets
          where owner_id = $1 and kind = 'CLIP' and status not in ('REMOVED', 'AWAITING_UPLOAD')
          order by created_at desc
          limit ${MAX_LISTED}`,
         [ownerId],
       );
-      return rows.map(toClip);
+      return rows.map(toUpload);
     },
 
-    /** Moves a clip into the queue. False when it is not in the expected state any more. */
+    /** Moves an upload into the queue. False when it is not in the expected state any more. */
     queue: (ownerId: string, id: string, from: 'AWAITING_UPLOAD' | 'FAILED') =>
       inTransaction(pool, async (client) => {
-        const { rowCount } = await client.query(
+        const { rows } = await client.query<{ kind: UploadKind }>(
           `update media_assets set status = 'QUEUED', error_code = null
-           where id = $2 and owner_id = $1 and status = $3 and (status <> 'FAILED' or error_code = 'TEMPORARY')`,
+           where id = $2 and owner_id = $1 and status = $3 and (status <> 'FAILED' or error_code = 'TEMPORARY')
+           returning kind`,
           [ownerId, id, from],
         );
-        if (rowCount !== 1) return false;
-        await addJob(client, 'PROCESS_CLIP', id);
+        if (!rows[0]) return false;
+        await addJob(client, JOB_FOR[rows[0].kind], id);
         return true;
       }),
 
-    /** Hides the clip at once and leaves deleting the files to the worker. False when an effect uses it. */
-    remove: (ownerId: string, id: string) =>
-      inTransaction(pool, async (client) => {
-        const { rowCount } = await client.query(
-          `update media_assets m set status = 'REMOVED'
-           where id = $2 and owner_id = $1 and status <> 'REMOVED'
-             and not exists (select 1 from effects e where e.clip_id = m.id)`,
-          [ownerId, id],
-        );
-        if (rowCount !== 1) return false;
-        await addJob(client, 'DELETE_FILES', id);
-        return true;
-      }),
+    remove: (ownerId: string, id: string) => inTransaction(pool, (client) => removeUpload(client, ownerId, id)),
   };
 }
 

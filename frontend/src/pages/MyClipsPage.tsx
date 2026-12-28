@@ -1,34 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Navigate } from 'react-router';
-import { ApiError, deleteClip, fetchClips, retryClip, uploadClip } from '../api/client';
-import type { UploadedClip, UploadProblem, UploadStatus } from '../api/types';
+import { ApiError, deleteUpload, fetchClips, retryUpload, uploadFile } from '../api/client';
+import type { Upload } from '../api/types';
 import { EffectPreview } from '../components/EffectPreview';
 import { Message } from '../components/Message';
 import { loginPath } from '../lib/navigation';
+import { CLIPS_KEY, inProgress, MAX_MB, problemText, STATUS_LABELS, tooBig } from '../lib/uploads';
 import { useUser } from '../lib/user';
-
-const CLIPS_KEY = ['saved', 'clips'];
-const MAX_MB = 50;
-
-const STATUS_LABELS: Record<UploadStatus, string> = {
-  AWAITING_UPLOAD: 'Uploading',
-  QUEUED: 'Waiting to be processed',
-  PROCESSING: 'Making the preview',
-  READY: 'Ready',
-  FAILED: 'Failed',
-};
-
-const PROBLEMS: Record<UploadProblem, string> = {
-  NOT_A_VIDEO: 'This file is not a video. Export the clip as MP4, MOV or WebM.',
-  UNSUPPORTED: 'This kind of video is not supported. Export it as H.264 in 4K or smaller.',
-  TOO_LONG: 'The clip is longer than 15 seconds. Cut it down to the effect.',
-  TOO_BIG: `The clip is bigger than ${MAX_MB} MB.`,
-  UNREADABLE: 'The file is damaged. Export the clip again.',
-  TEMPORARY: 'Something went wrong on our side. The clip itself may be fine.',
-};
-
-const inProgress = ({ status }: UploadedClip) => status === 'QUEUED' || status === 'PROCESSING';
 
 export function MyClipsPage() {
   const user = useUser();
@@ -80,7 +59,7 @@ function UploadForm() {
     mutationFn: (file: File) => {
       setProgress(0);
       cancel.current = new AbortController();
-      return uploadClip(file, setProgress, cancel.current.signal);
+      return uploadFile('CLIP', file, cancel.current.signal, setProgress);
     },
     onSuccess: () => {
       form.current?.reset();
@@ -90,20 +69,20 @@ function UploadForm() {
 
   useEffect(() => () => cancel.current?.abort(), []);
 
-  const [tooBig, setTooBig] = useState(false);
+  const [sizeProblem, setSizeProblem] = useState<string | null>(null);
   const onSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const file = input.current?.files?.[0];
     if (!file) return;
-    const over = file.size > MAX_MB * 1024 * 1024;
-    setTooBig(over);
-    if (over) upload.reset();
+    const problem = tooBig('CLIP', file);
+    setSizeProblem(problem);
+    if (problem) upload.reset();
     else upload.mutate(file);
   };
 
   const canceled = upload.error?.name === 'AbortError';
-  const error = tooBig
-    ? PROBLEMS.TOO_BIG
+  const error = sizeProblem
+    ? sizeProblem
     : canceled || !upload.error
       ? null
       : upload.error instanceof TypeError
@@ -112,7 +91,7 @@ function UploadForm() {
 
   return (
     <form ref={form} className="upload-form" onSubmit={onSubmit}>
-      <label htmlFor="clip">Upload a clip of up to 15 seconds and {MAX_MB} MB. The sound is removed.</label>
+      <label htmlFor="clip">Upload a clip of up to 15 seconds and {MAX_MB.CLIP} MB. The sound is removed.</label>
       <input
         ref={input}
         id="clip"
@@ -147,19 +126,19 @@ function UploadForm() {
   );
 }
 
-function ClipRow({ clip }: { clip: UploadedClip }) {
+function ClipRow({ clip }: { clip: Upload }) {
   const client = useQueryClient();
   const refresh = () => client.invalidateQueries({ queryKey: CLIPS_KEY });
-  const retry = useMutation({ mutationFn: () => retryClip(clip.id), onSettled: refresh });
-  const remove = useMutation({ mutationFn: () => deleteClip(clip.id), onSettled: refresh });
+  const retry = useMutation({ mutationFn: () => retryUpload(clip.id), onSettled: refresh });
+  const remove = useMutation({ mutationFn: () => deleteUpload(clip.id), onSettled: refresh });
   const busy = retry.isPending || remove.isPending;
   const error = retry.error ?? remove.error;
 
   return (
     <li>
-      {clip.preview ? (
-        <a href={clip.preview.playbackUrl} aria-label={`Open ${clip.fileName}`}>
-          <EffectPreview className="clip-picture" src={clip.preview.previewUrl} poster={clip.preview.posterUrl} />
+      {clip.clip ? (
+        <a href={clip.clip.playbackUrl} aria-label={`Open ${clip.fileName}`}>
+          <EffectPreview className="clip-picture" src={clip.clip.previewUrl} poster={clip.clip.posterUrl} />
         </a>
       ) : (
         <div className="clip-picture" />
@@ -167,7 +146,7 @@ function ClipRow({ clip }: { clip: UploadedClip }) {
       <div>
         <p className="clip-name">{clip.fileName}</p>
         <p role="status">{STATUS_LABELS[clip.status]}</p>
-        {clip.problem && <p className="field-error">{PROBLEMS[clip.problem]}</p>}
+        {clip.problem && <p className="field-error">{problemText(clip.problem)}</p>}
         {error && (
           <p className="field-error" role="alert">
             {error instanceof ApiError ? error.message : 'That did not work. Try again.'}

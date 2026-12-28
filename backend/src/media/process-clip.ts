@@ -2,7 +2,7 @@ import { open } from 'node:fs/promises';
 import { join } from 'node:path';
 import { z } from 'zod';
 import { runTool, ToolFailedError, type ToolLimits } from './ffmpeg.ts';
-import { CLIP_SECONDS_SLACK, ClipError, MAX_CLIP_SECONDS } from './rules.ts';
+import { CLIP_SECONDS_SLACK, FileError, MAX_CLIP_SECONDS } from './rules.ts';
 
 const MAX_SECONDS = MAX_CLIP_SECONDS + CLIP_SECONDS_SLACK;
 const MAX_INPUT_PIXELS = 4096 * 2304;
@@ -75,7 +75,7 @@ async function probe(file: string) {
     { seconds: 20 },
   );
   const parsed = probeSchema.safeParse(JSON.parse(output));
-  if (!parsed.success) throw new ClipError('NOT_A_VIDEO', 'no video in the file');
+  if (!parsed.success) throw new FileError('NOT_A_VIDEO', 'no video in the file');
   return { ...parsed.data.streams[0]!, duration: parsed.data.format.duration };
 }
 
@@ -105,7 +105,7 @@ export async function processClip(
   folder: string,
   limits: Partial<ToolLimits> = {},
 ): Promise<ProcessedClip> {
-  if (!(await looksLikeVideo(input))) throw new ClipError('NOT_A_VIDEO', 'unknown first bytes');
+  if (!(await looksLikeVideo(input))) throw new FileError('NOT_A_VIDEO', 'unknown first bytes');
 
   const playbackFile = join(folder, 'playback.mp4');
   const previewFile = join(folder, 'preview.mp4');
@@ -113,11 +113,11 @@ export async function processClip(
 
   try {
     const source = await probe(input);
-    if (!CODECS.includes(source.codec_name)) throw new ClipError('UNSUPPORTED', `codec ${source.codec_name}`);
+    if (!CODECS.includes(source.codec_name)) throw new FileError('UNSUPPORTED', `codec ${source.codec_name}`);
     if (source.width * source.height > MAX_INPUT_PIXELS) {
-      throw new ClipError('UNSUPPORTED', `picture is ${source.width}x${source.height}`);
+      throw new FileError('UNSUPPORTED', `picture is ${source.width}x${source.height}`);
     }
-    if (source.duration && source.duration > MAX_SECONDS) throw new ClipError('TOO_LONG', `${source.duration} seconds`);
+    if (source.duration && source.duration > MAX_SECONDS) throw new FileError('TOO_LONG', `${source.duration} seconds`);
 
     const [fpsNum, fpsDen] = pickFrameRate(source.avg_frame_rate);
     const encode = ['-an', '-sn', '-dn', '-map_metadata', '-1', '-map_chapters', '-1', '-c:v', 'libx264',
@@ -144,8 +144,8 @@ export async function processClip(
     const result = await probe(playbackFile);
     const frames = Math.round(((result.duration ?? 0) * fpsNum) / fpsDen);
     const durationMs = Math.round((frames * 1000 * fpsDen) / fpsNum);
-    if (frames < 1) throw new ClipError('UNREADABLE', 'no frames');
-    if (durationMs > MAX_SECONDS * 1000) throw new ClipError('TOO_LONG', `${durationMs} ms`);
+    if (frames < 1) throw new FileError('UNREADABLE', 'no frames');
+    if (durationMs > MAX_SECONDS * 1000) throw new FileError('TOO_LONG', `${durationMs} ms`);
 
     await runTool(
       'ffmpeg',
@@ -164,7 +164,7 @@ export async function processClip(
     return { playbackFile, previewFile, posterFile, durationMs, fpsNum, fpsDen, width, height };
   } catch (error) {
     // The file passed the first check but FFmpeg cannot make sense of it.
-    if (error instanceof ToolFailedError) throw new ClipError('UNREADABLE', error.message);
+    if (error instanceof ToolFailedError) throw new FileError('UNREADABLE', error.message);
     throw error;
   }
 }

@@ -1,7 +1,7 @@
 import type { Pool } from 'pg';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, inject, it, vi } from 'vitest';
-import type { StartedUpload, UploadedClip } from '../../frontend/src/api/types.ts';
+import type { StartedUpload, Upload } from '../../frontend/src/api/types.ts';
 import { createPool } from '../src/db/pool.ts';
 import { noLimits, testApp } from './app.ts';
 
@@ -44,7 +44,7 @@ async function start(agent = sam) {
 }
 
 async function upload(agent = sam) {
-  const { clip } = await start(agent);
+  const { upload: clip } = await start(agent);
   await agent.post(`/api/media/${clip.id}/complete`).expect(200);
   return clip.id;
 }
@@ -52,11 +52,11 @@ async function upload(agent = sam) {
 const setStatus = (id: string, status: string, problem: string | null = null) =>
   pool.query('update media_assets set status = $2, error_code = $3 where id = $1', [id, status, problem]);
 const jobTypes = async () => (await pool.query('select type from jobs order by id')).rows.map(({ type }) => type);
-const list = async (agent: Agent) => (await agent.get('/api/media').expect(200)).body.items as UploadedClip[];
+const list = async (agent: Agent) => (await agent.get('/api/media').expect(200)).body.items as Upload[];
 
 describe('uploading', () => {
   it('hands out a link, then queues the clip once the file has arrived', async () => {
-    const { clip, uploadUrl } = await start();
+    const { upload: clip, uploadUrl } = await start();
     expect(uploadUrl).toBe(`https://storage.test/${clip.id}/original`);
     expect(clip.status).toBe('AWAITING_UPLOAD');
     expect(await jobTypes()).toEqual([]);
@@ -69,7 +69,7 @@ describe('uploading', () => {
 
   it.each([null, 999])('does not queue a file whose arrived size is %s', async (size) => {
     uploadSize.mockResolvedValue(size);
-    const { clip } = await start();
+    const { upload: clip } = await start();
     await sam.post(`/api/media/${clip.id}/complete`).expect(409);
     expect(await jobTypes()).toEqual([]);
   });
@@ -78,6 +78,7 @@ describe('uploading', () => {
     ['a clip over 50 MB', { sizeBytes: 50 * 1024 * 1024 + 1 }, 'sizeBytes'],
     ['an empty clip', { sizeBytes: 0 }, 'sizeBytes'],
     ['a missing promise about rights', { rightsConfirmed: false }, 'rightsConfirmed'],
+    ['a picture over 5 MB', { kind: 'CURVE_IMAGE', sizeBytes: 5 * 1024 * 1024 + 1 }, 'sizeBytes'],
     ['no name', { fileName: ' ' }, 'fileName'],
   ])('refuses %s', async (_name, change, field) => {
     const { body } = await sam
@@ -85,6 +86,13 @@ describe('uploading', () => {
       .send({ ...details, ...change })
       .expect(400);
     expect(body.fields[0].field).toBe(field);
+  });
+
+  it('queues a picture for its own kind of processing, and keeps it out of the clip list', async () => {
+    const { body } = await sam.post('/api/media').send({ ...details, kind: 'CURVE_IMAGE' }).expect(201);
+    await sam.post(`/api/media/${body.upload.id}/complete`).expect(200);
+    expect(await jobTypes()).toEqual(['PROCESS_IMAGE']);
+    expect(await list(sam)).toEqual([]);
   });
 
   it('records when the rights were confirmed', async () => {
