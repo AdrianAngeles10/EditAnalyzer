@@ -1,5 +1,5 @@
 # Runs the background worker, which needs FFmpeg.
-FROM node:22-bookworm-slim
+FROM node:25-bookworm-slim
 
 RUN apt-get update \
   && apt-get install -y --no-install-recommends ffmpeg \
