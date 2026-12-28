@@ -1,0 +1,38 @@
+{
+  "name": "editoranalyzer-backend",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "dev": "node --watch src/server.ts",
+    "start": "node src/server.ts",
+    "db:migrate": "node src/db/migrate.ts",
+    "db:placeholder": "node src/db/placeholder.ts",
+    "db:setup": "npm run db:migrate && npm run db:placeholder",
+    "typecheck": "tsc",
+    "lint": "eslint .",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "express": "5.3.0",
+    "node-pg-migrate": "9.0.1",
+    "pg": "8.23.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@testcontainers/postgresql": "12.2.3",
+    "@types/express": "5.0.6",
+    "@types/node": "22.20.8",
+    "@types/pg": "8.23.1",
+    "@types/supertest": "7.2.1",
+    "eslint": "10.17.0",
+    "supertest": "7.3.2",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.75.0",
+    "vitest": "5.1.2"
+  }
+}
