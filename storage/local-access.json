@@ -1,0 +1,10 @@
+{
+  "identities": [
+    {
+      "name": "local-app",
+      "credentials": [{ "accessKey": "local", "secretKey": "local-only-secret" }],
+      "actions": ["Admin", "Read", "Write", "List"]
+    },
+    { "name": "anonymous", "actions": ["Read:media"] }
+  ]
+}

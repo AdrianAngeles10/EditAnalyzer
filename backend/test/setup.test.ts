@@ -34,8 +34,16 @@ it('replaces placeholders without touching real effects', async () => {
 });
 
 it('refuses to start in production without its secrets', () => {
-  const env = { NODE_ENV: 'production', DATABASE_URL: 'postgres://x', SESSION_SECRET: 'x'.repeat(32) };
+  const env = {
+    NODE_ENV: 'production',
+    DATABASE_URL: 'postgres://x',
+    SESSION_SECRET: 'x'.repeat(32),
+    S3_ENDPOINT: 'https://storage.test',
+    S3_ACCESS_KEY_ID: 'id',
+    S3_SECRET_ACCESS_KEY: 'secret',
+  };
   expect(() => loadConfig({ ...env, DATABASE_URL: undefined })).toThrow('DATABASE_URL');
   expect(() => loadConfig({ ...env, SESSION_SECRET: undefined })).toThrow('SESSION_SECRET');
+  expect(() => loadConfig({ ...env, S3_SECRET_ACCESS_KEY: undefined })).toThrow('S3_SECRET_ACCESS_KEY');
   expect(loadConfig(env).production).toBe(true);
 });
