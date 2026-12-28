@@ -68,6 +68,27 @@ These need a login and only ever touch the caller's own effects. Anyone else's e
 The status goes from `DRAFT` to `IN_REVIEW` to `PUBLISHED`. Changing a published effect sends it back
 to `IN_REVIEW`, except for admins. An effect that an admin `REMOVED` can no longer be changed.
 
+## Questions
+
+Anyone can read. Everything else needs a login, and people can only change their own posts (403).
+
+| Method and path | Body | Result |
+|---|---|---|
+| `GET /questions?page=&show=` | | Newest first. `show=open` leaves out solved ones |
+| `GET /questions/{id}` | | The question with its answers, best answer first, then most votes |
+| `POST /questions` | `title`, `body`, `clipId`, `momentMs` | A new question about a clip of your own |
+| `PUT /questions/{id}` | same | Changes the question |
+| `DELETE /questions/{id}` | | Deletes the question and its answers |
+| `PUT /questions/{id}/accepted-answer` | `answerId` or null | Chooses the best answer. Only for the person who asked |
+| `POST /questions/{id}/answers` | `body` | Adds an answer |
+| `PUT /answers/{id}`, `DELETE /answers/{id}` | `body` | Changes or deletes an answer |
+| `PUT /answers/{id}/vote`, `DELETE /answers/{id}/vote` | | Votes, or takes the vote back |
+
+A vote counts once per person, and nobody can vote for their own answer.
+
+The author of a best answer can turn it into an effect page, once: `POST /me/effects` with the usual
+content and `sourceAnswerId`. The effect still goes through review.
+
 ## Uploads
 
 These need a login and only ever touch the caller's own files. Anyone else's file answers 404.
@@ -79,7 +100,7 @@ These need a login and only ever touch the caller's own files. Anyone else's fil
 | `POST /media/{id}/complete` | | Queues the upload once the file has arrived |
 | `GET /media/{id}` | | One upload with its status |
 | `POST /media/{id}/retry` | | Tries again after a `TEMPORARY` problem |
-| `DELETE /media/{id}` | | Deletes the upload and its files, unless an effect uses it |
+| `DELETE /media/{id}` | | Deletes the upload and its files, unless an effect or question uses it |
 
 To upload, `PUT` the file to `uploadUrl` within ten minutes. The link only accepts a file of exactly
 `sizeBytes`. A `CLIP` may be MP4, MOV or WebM, up to 15 seconds and 50 MB. A

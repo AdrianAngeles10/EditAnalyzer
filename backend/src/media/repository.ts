@@ -1,5 +1,6 @@
 import type { Pool, PoolClient } from 'pg';
 import type { Upload, UploadKind, UploadStatus } from '../../../frontend/src/api/types.ts';
+import { HttpError } from '../errors.ts';
 import { addJob, inTransaction } from '../jobs/queue.ts';
 
 interface UploadRow {
@@ -26,18 +27,34 @@ const COLUMNS = `id, kind, status, file_name, error_code, created_at, size_bytes
 const MAX_LISTED = 200;
 const JOB_FOR = { CLIP: 'PROCESS_CLIP', CURVE_IMAGE: 'PROCESS_IMAGE' } as const;
 
+/** Checks that an upload is the person's own and ready, and keeps it from being deleted meanwhile. */
+export async function holdUpload(client: PoolClient, ownerId: string, id: string, kind: UploadKind, field: string) {
+  const { rows } = await client.query<{ duration_ms: number }>(
+    `select duration_ms from media_assets
+     where id = $1 and owner_id = $2 and kind = $3 and status = 'READY'
+     for update`,
+    [id, ownerId, kind],
+  );
+  if (!rows[0]) {
+    const message = 'Choose one of your own uploads that is ready.';
+    throw new HttpError(400, message, [{ field, message }]);
+  }
+  return rows[0];
+}
+
 /**
  * Hides an upload at once and leaves deleting its files to the worker.
- * Returns false when an effect still uses it.
+ * Returns false when an effect or a question still uses it.
  */
 export async function removeUpload(client: PoolClient, ownerId: string, id: string): Promise<boolean> {
-  // Locked first and checked second: an effect that is being saved right now with this upload holds
+  // Locked first and checked second: a post that is being saved right now with this upload holds
   // the same lock, so the check below sees it.
   await client.query('select 1 from media_assets where id = $1 for update', [id]);
   const { rowCount } = await client.query(
     `update media_assets m set status = 'REMOVED'
      where id = $2 and owner_id = $1 and status <> 'REMOVED'
        and not exists (select 1 from effects e where e.clip_id = m.id)
+       and not exists (select 1 from questions q where q.clip_id = m.id)
        and not exists (select 1 from breakdowns b where b.curve_image_id = m.id)`,
     [ownerId, id],
   );

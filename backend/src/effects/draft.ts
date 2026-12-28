@@ -1,16 +1,8 @@
 import { z } from 'zod';
 import type { EffectDraft } from '../../../frontend/src/api/types.ts';
 import type { FieldError } from '../errors.ts';
+import { text } from '../text.ts';
 import { difficulties, slugSchema, types } from './filters.ts';
-
-// PostgreSQL cannot store the null character.
-const text = (max: number, empty: string) =>
-  z
-    .string()
-    .trim()
-    .min(1, empty)
-    .max(max, `Use at most ${max} characters.`)
-    .refine((value) => !value.includes('\0'), 'Remove the invisible characters.');
 
 const stepSchema = z
   .object({
@@ -70,3 +62,11 @@ export function toSlug(title: string): string {
   // For titles without any Latin letters.
   return slug || 'effect';
 }
+
+/** A new effect may start from the author's own best answer to a question. */
+export const sourceSchema = z.object({
+  sourceAnswerId: z
+    .string()
+    .regex(/^\d{1,18}$/)
+    .nullish(),
+});

@@ -1,9 +1,9 @@
 import { Router, type Request, type Response } from 'express';
-import { rateLimit } from 'express-rate-limit';
 import { HttpError } from '../errors.ts';
+import { limitPerUser } from '../rate-limit.ts';
 import { currentUser, requireUser } from '../users/session.ts';
 import type { Author, AuthorRepository } from './author-repository.ts';
-import { draftSchema, missingForReview } from './draft.ts';
+import { draftSchema, missingForReview, sourceSchema } from './draft.ts';
 import type { EffectRepository } from './repository.ts';
 
 const notFound = () => new HttpError(404, 'This effect does not exist.');
@@ -23,16 +23,7 @@ export function authorRoutes(own: AuthorRepository, effects: EffectRepository, p
   const router = Router();
   router.use(requireUser);
 
-  const limitPosts = rateLimit({
-    windowMs: 60 * 60 * 1000,
-    limit: postsPerHour,
-    keyGenerator: (_request, response) => currentUser(response).id,
-    standardHeaders: 'draft-8',
-    legacyHeaders: false,
-    handler: () => {
-      throw new HttpError(429, 'You have added a lot of effects. Wait up to an hour and try again.');
-    },
-  });
+  const limitPosts = limitPerUser(postsPerHour, 'You have added a lot of effects.');
 
   const find = async (response: Response, id: string) => {
     const effect = await own.find(currentUser(response).id, id);
@@ -45,7 +36,8 @@ export function authorRoutes(own: AuthorRepository, effects: EffectRepository, p
   });
 
   router.post('/', limitPosts, async (request, response) => {
-    const id = await own.create(authorOf(response), draftSchema.parse(request.body));
+    const { sourceAnswerId } = sourceSchema.parse(request.body);
+    const id = await own.create(authorOf(response), draftSchema.parse(request.body), sourceAnswerId);
     response.status(201).json(await find(response, id));
   });
 

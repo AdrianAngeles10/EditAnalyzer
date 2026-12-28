@@ -157,3 +157,57 @@ export interface OwnEffectSummary {
   posterUrl: string | null;
   updatedAt: string;
 }
+
+export interface QuestionCard {
+  id: string;
+  title: string;
+  author: string;
+  posterUrl: string;
+  answerCount: number;
+  solved: boolean;
+  createdAt: string;
+}
+
+export type QuestionPage = Omit<EffectPage, 'items'> & { items: QuestionCard[] };
+
+export interface Answer {
+  id: string;
+  body: string;
+  author: string;
+  /** Whether the logged-in person wrote it. */
+  mine: boolean;
+  /** Chosen as the best answer by the person who asked. */
+  accepted: boolean;
+  votes: number;
+  /** Whether the logged-in person voted for it. */
+  voted: boolean;
+  createdAt: string;
+  edited: boolean;
+  /** The effect page that grew out of this answer, once it is published. */
+  effectSlug: string | null;
+  /** Whether the logged-in person may turn it into an effect page. */
+  canPromote: boolean;
+}
+
+export interface QuestionDetail {
+  id: string;
+  title: string;
+  body: string;
+  author: string;
+  mine: boolean;
+  /** Only there for the person who asked, who needs it to edit the question. */
+  clipId: string | null;
+  clip: Clip;
+  momentMs: number;
+  createdAt: string;
+  edited: boolean;
+  /** The best answer comes first, then the most votes. */
+  answers: Answer[];
+}
+
+export interface QuestionInput {
+  title: string;
+  body: string;
+  clipId: string;
+  momentMs: number;
+}

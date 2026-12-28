@@ -1,8 +1,8 @@
 import { Router, type Request } from 'express';
-import { rateLimit } from 'express-rate-limit';
 import { z } from 'zod';
 import type { StartedUpload } from '../../../frontend/src/api/types.ts';
 import { HttpError } from '../errors.ts';
+import { limitPerUser } from '../rate-limit.ts';
 import { currentUser, requireUser } from '../users/session.ts';
 import type { MediaRepository } from './repository.ts';
 import { MAX_CLIP_BYTES, MAX_IMAGE_BYTES } from './rules.ts';
@@ -47,16 +47,7 @@ export function mediaRoutes(media: MediaRepository, storage: UploadStorage, uplo
   const router = Router();
   router.use(requireUser);
 
-  const limitUploads = rateLimit({
-    windowMs: 60 * 60 * 1000,
-    limit: uploadsPerHour,
-    keyGenerator: (_request, response) => currentUser(response).id,
-    standardHeaders: 'draft-8',
-    legacyHeaders: false,
-    handler: () => {
-      throw new HttpError(429, 'You have uploaded a lot of files. Wait up to an hour and try again.');
-    },
-  });
+  const limitUploads = limitPerUser(uploadsPerHour, 'You have uploaded a lot of files.');
 
   const find = async (ownerId: string, id: string) => {
     const found = await media.find(ownerId, id);
@@ -107,7 +98,7 @@ export function mediaRoutes(media: MediaRepository, storage: UploadStorage, uplo
     const { id: ownerId } = currentUser(response);
     const id = idOf(request);
     await find(ownerId, id);
-    if (!(await media.remove(ownerId, id))) throw new HttpError(409, 'One of your effects uses this clip. Change or delete that effect first.');
+    if (!(await media.remove(ownerId, id))) throw new HttpError(409, 'One of your effects or questions uses this clip. Change or delete that first.');
     response.sendStatus(204);
   });
 

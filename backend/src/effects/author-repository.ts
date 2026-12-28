@@ -2,7 +2,7 @@ import type { Pool, PoolClient } from 'pg';
 import type { EffectDraft, EffectStatus, OwnEffect, OwnEffectSummary } from '../../../frontend/src/api/types.ts';
 import { HttpError } from '../errors.ts';
 import { inTransaction } from '../jobs/queue.ts';
-import { removeUpload } from '../media/repository.ts';
+import { holdUpload, removeUpload } from '../media/repository.ts';
 import { toSlug } from './draft.ts';
 
 export interface Author {
@@ -13,18 +13,6 @@ export interface Author {
 const invalid = (field: string, message: string) => new HttpError(400, message, [{ field, message }]);
 
 const CURVE_IMAGES = 'select curve_image_id as id from breakdowns where effect_id = $1 and curve_image_id is not null';
-
-/** Checks that an upload is the author's own and ready, and keeps it from being deleted meanwhile. */
-async function useUpload(client: PoolClient, authorId: string, id: string, kind: string, field: string) {
-  const { rows } = await client.query<{ duration_ms: number }>(
-    `select duration_ms from media_assets
-     where id = $1 and owner_id = $2 and kind = $3 and status = 'READY'
-     for update`,
-    [id, authorId, kind],
-  );
-  if (!rows[0]) throw invalid(field, 'Choose one of your own uploads that is ready.');
-  return rows[0];
-}
 
 async function freeSlug(client: PoolClient, title: string, ownId: string | null) {
   // One at a time, so two effects with the same name cannot pick the same address.
@@ -52,9 +40,23 @@ async function lockOwn(client: PoolClient, authorId: string, id: string) {
   return rows[0];
 }
 
+async function checkSource(client: PoolClient, authorId: string, answerId: string) {
+  // Holding the answer makes a second request wait, and then see the first one's effect.
+  const { rows } = await client.query(
+    `select 1 from answers a
+     join questions q on q.id = a.question_id and q.accepted_answer_id = a.id
+     where a.id = $1 and a.author_id = $2 and a.status = 'VISIBLE' and q.status = 'VISIBLE'
+     for update of a`,
+    [answerId, authorId],
+  );
+  if (!rows[0]) throw new HttpError(403, 'Only your own best answer can become an effect page.');
+  const used = await client.query('select 1 from effects where source_answer_id = $1', [answerId]);
+  if (used.rowCount) throw new HttpError(409, 'This answer already has an effect page.');
+}
+
 /** Replaces everything the author filled in. */
 async function writeContent(client: PoolClient, authorId: string, effectId: string, draft: EffectDraft) {
-  const clip = draft.clipId ? await useUpload(client, authorId, draft.clipId, 'CLIP', 'clipId') : null;
+  const clip = draft.clipId ? await holdUpload(client, authorId, draft.clipId, 'CLIP', 'clipId') : null;
   await client.query(
     'update effects set title = $2, summary = $3, type = $4, clip_id = $5, updated_at = now() where id = $1',
     [effectId, draft.title, draft.summary, draft.type, draft.clipId],
@@ -70,7 +72,7 @@ async function writeContent(client: PoolClient, authorId: string, effectId: stri
   for (const [index, breakdown] of draft.breakdowns.entries()) {
     const at = `breakdowns.${index}`;
     if (breakdown.curveImageId) {
-      await useUpload(client, authorId, breakdown.curveImageId, 'CURVE_IMAGE', `${at}.curveImageId`);
+      await holdUpload(client, authorId, breakdown.curveImageId, 'CURVE_IMAGE', `${at}.curveImageId`);
     }
     const { rows } = await client.query<{ id: string }>(
       `insert into breakdowns (effect_id, software_id, difficulty, curve_image_id)
@@ -156,11 +158,14 @@ export function createAuthorRepository(pool: Pool, mediaBaseUrl: string) {
       return rows[0] ?? null;
     },
 
-    create: (author: Author, draft: EffectDraft): Promise<string> =>
+    /** @param sourceAnswerId the author's own best answer that this effect grows out of */
+    create: (author: Author, draft: EffectDraft, sourceAnswerId: string | null = null): Promise<string> =>
       inTransaction(pool, async (client) => {
+        if (sourceAnswerId) await checkSource(client, author.id, sourceAnswerId);
         const { rows } = await client.query<{ id: string }>(
-          'insert into effects (author_id, slug, title, summary, type) values ($1, $2, $3, $4, $5) returning id',
-          [author.id, await freeSlug(client, draft.title, null), draft.title, draft.summary, draft.type],
+          `insert into effects (author_id, slug, title, summary, type, source_answer_id)
+           values ($1, $2, $3, $4, $5, $6) returning id`,
+          [author.id, await freeSlug(client, draft.title, null), draft.title, draft.summary, draft.type, sourceAnswerId],
         );
         await writeContent(client, author.id, rows[0]!.id, draft);
         return rows[0]!.id;
