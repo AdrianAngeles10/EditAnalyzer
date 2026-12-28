@@ -19,7 +19,7 @@ services:
 
   # Stores the clips and speaks the same language as Amazon S3 and Cloudflare R2.
   storage:
-    image: chrislusf/seaweedfs:4.56
+    image: chrislusf/seaweedfs:4.57
     command:
       - server
       - -s3
