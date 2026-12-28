@@ -43,4 +43,26 @@ jobs:
       - run: npm audit --audit-level=high
       - run: npm run typecheck
       - run: npm run lint
+      # The tests check real video processing.
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
       - run: npm test
+
+  # Starts everything in Docker and sends a real clip through it.
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: docker compose up -d --build --wait
+      - run: npm ci
+        working-directory: backend
+      - run: npm run db:setup
+        working-directory: backend
+      - run: npm run upload:check
+        working-directory: backend
+      - if: failure()
+        run: docker compose logs

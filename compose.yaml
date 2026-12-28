@@ -1,4 +1,4 @@
-# Database for local development. The password only protects a database on your own computer.
+# Everything the app needs on your own computer. The passwords here only protect local data.
 services:
   database:
     image: postgres:17-alpine
@@ -8,6 +8,7 @@ services:
       POSTGRES_DB: editoranalyzer
     ports:
       - '127.0.0.1:5432:5432'
+    networks: [default, worker-only]
     volumes:
       - database:/var/lib/postgresql/data
     healthcheck:
@@ -16,5 +17,64 @@ services:
       timeout: 3s
       retries: 30
 
+  # Stores the clips and speaks the same language as Amazon S3 and Cloudflare R2.
+  storage:
+    image: chrislusf/seaweedfs:4.56
+    command:
+      - server
+      - -s3
+      - -dir=/data
+      # Listen on both networks, for the browser and for the worker.
+      - -ip.bind=0.0.0.0
+      - -s3.config=/etc/seaweedfs/access.json
+      - -volume.max=100
+      - -master.telemetry=false
+      - -master.volumeSizeLimitMB=128
+    ports:
+      - '127.0.0.1:8333:8333'
+    networks: [default, worker-only]
+    volumes:
+      - storage:/data
+      - ./storage/local-access.json:/etc/seaweedfs/access.json:ro
+    healthcheck:
+      # Being refused without a key is a fine answer: it means the server is up.
+      test: ['CMD-SHELL', 'curl -s -o /dev/null http://127.0.0.1:8333/']
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+  # Makes the previews. It opens files from strangers, so it gets as little as possible:
+  # no internet, no extra rights, a read-only disk, and a cap on memory and processor time.
+  worker:
+    build: ./backend
+    environment:
+      NODE_ENV: development
+      DATABASE_URL: postgres://editoranalyzer:local-only@database:5432/editoranalyzer
+      S3_ENDPOINT: http://storage:8333
+      S3_ACCESS_KEY_ID: local
+      S3_SECRET_ACCESS_KEY: local-only-secret
+      S3_CREATE_BUCKETS: 'true'
+    depends_on:
+      database:
+        condition: service_healthy
+      storage:
+        condition: service_healthy
+    networks: [worker-only]
+    restart: unless-stopped
+    init: true
+    read_only: true
+    tmpfs:
+      - /tmp:size=512m
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    mem_limit: 2g
+    cpus: 2
+    pids_limit: 200
+
+networks:
+  worker-only:
+    internal: true
+
 volumes:
   database:
+  storage:
