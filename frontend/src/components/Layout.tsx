@@ -1,13 +1,34 @@
-import { Link, Outlet, ScrollRestoration } from 'react-router';
+import { Link, NavLink, Outlet, ScrollRestoration, useLocation } from 'react-router';
+import { loginPath } from '../lib/navigation';
+import { useLogOut, useUser } from '../lib/user';
 
 export function Layout() {
+  const user = useUser();
+  const logOut = useLogOut();
+  const { pathname, search } = useLocation();
+  const onAccountPage = pathname === '/login' || pathname === '/signup';
+
   return (
     <>
       <a className="skip-link" href="#content">
         Skip to content
       </a>
       <header className="site-header">
-        <Link to="/">EditorAnalyzer</Link>
+        <Link className="site-name" to="/">
+          EditorAnalyzer
+        </Link>
+        <nav aria-label="Account">
+          {user && (
+            <>
+              <NavLink to="/my-list">My list</NavLink>
+              <span className="username">{user.username}</span>
+              <button type="button" className="text-button" disabled={logOut.isPending} onClick={() => logOut.mutate()}>
+                Log out
+              </button>
+            </>
+          )}
+          {user === null && !onAccountPage && <Link to={loginPath(pathname + search)}>Log in</Link>}
+        </nav>
       </header>
       <main id="content">
         <Outlet />

@@ -1,11 +1,13 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { Link, useSearchParams } from 'react-router';
+import { useSearchParams } from 'react-router';
 import { fetchEffects, fetchSoftware } from '../api/client';
 import { DIFFICULTIES, EFFECT_TYPES } from '../api/types';
-import { EffectPreview } from '../components/EffectPreview';
+import { EffectCardLink } from '../components/EffectCardLink';
 import { Message } from '../components/Message';
+import { Pager } from '../components/Pager';
 import { SearchForm } from '../components/SearchForm';
 import { DIFFICULTY_LABELS, TYPE_LABELS } from '../lib/labels';
+import { readPage } from '../lib/page';
 
 export function BrowsePage() {
   // Filters live in the address bar, so a filtered list can be shared and the back button works.
@@ -14,7 +16,7 @@ export function BrowsePage() {
   const software = params.get('software') ?? '';
   const difficulty = params.get('difficulty') ?? '';
   const type = params.get('type') ?? '';
-  const page = Math.max(1, Math.floor(Number(params.get('page'))) || 1);
+  const page = readPage(params);
   const filtered = Boolean(q || software || difficulty || type);
 
   const programs = useQuery({ queryKey: ['software'], queryFn: ({ signal }) => fetchSoftware(signal) });
@@ -128,35 +130,15 @@ export function BrowsePage() {
           <ul className="effect-grid">
             {effects.data.items.map((effect) => (
               <li key={effect.slug}>
-                <Link to={`/effects/${effect.slug}`} data-type={effect.type}>
-                  <EffectPreview src={effect.previewUrl} poster={effect.posterUrl} />
-                  <span className="effect-name">{effect.title}</span>
-                  <span className="effect-type">{TYPE_LABELS[effect.type]}</span>
-                  {effect.placeholder && <span className="placeholder-tag">Placeholder</span>}
-                  <span className="effect-software">
-                    {effect.software.map(({ name }) => name).join(', ')}
-                  </span>
-                </Link>
+                <EffectCardLink effect={effect} />
               </li>
             ))}
           </ul>
-          {effects.data.totalPages > 1 && (
-            <nav className="pages" aria-label="Pages">
-              <button type="button" disabled={page <= 1} onClick={() => change('page', String(page - 1))}>
-                Previous
-              </button>
-              <span>
-                Page {page} of {effects.data.totalPages}
-              </span>
-              <button
-                type="button"
-                disabled={page >= effects.data.totalPages}
-                onClick={() => change('page', String(page + 1))}
-              >
-                Next
-              </button>
-            </nav>
-          )}
+          <Pager
+            page={page}
+            totalPages={effects.data.totalPages}
+            onChange={(next) => change('page', String(next))}
+          />
         </>
       )}
     </>

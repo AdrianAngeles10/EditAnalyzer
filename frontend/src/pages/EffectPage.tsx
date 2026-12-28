@@ -5,6 +5,7 @@ import { ApiError, fetchEffect } from '../api/client';
 import type { EffectDetail } from '../api/types';
 import { EffectPlayer } from '../components/EffectPlayer';
 import { Message } from '../components/Message';
+import { SaveControls } from '../components/SaveControls';
 import { formatTime } from '../lib/frames';
 import { DIFFICULTY_LABELS, TYPE_LABELS } from '../lib/labels';
 
@@ -64,6 +65,7 @@ function EffectView({ effect }: { effect: EffectDetail }) {
             <strong>Also called</strong> {effect.otherNames.join(', ')}
           </p>
         )}
+        <SaveControls slug={effect.slug} />
         {effect.placeholder && (
           <p className="placeholder-note">
             This is a placeholder for testing. The clip and steps are not a real breakdown.

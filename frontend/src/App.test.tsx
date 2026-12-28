@@ -1,9 +1,9 @@
 import { QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import type { EffectDetail, EffectPage, Step } from './api/types';
+import type { EffectDetail, EffectPage, Step, User } from './api/types';
 import { createQueryClient, routes } from './App';
 
 const software = [
@@ -70,13 +70,24 @@ const detail: EffectDetail = {
   ],
 };
 
-const fetchMock = vi.fn<(url: string) => Promise<Response>>();
+const fetchMock = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>();
+
+const sam: User = { username: 'sam', role: 'USER' };
+
+/** Answers one address differently. Everything else keeps its normal answer. */
+function answer(method: string, path: string, reply: () => Promise<Response>) {
+  const normal = fetchMock.getMockImplementation()!;
+  fetchMock.mockImplementation((url, init) =>
+    url === path && (init?.method ?? 'GET') === method ? reply() : normal(url, init),
+  );
+}
 
 const json = (body: unknown, status = 200) =>
   Promise.resolve(new Response(JSON.stringify(body), { status }));
 
 beforeEach(() => {
   fetchMock.mockReset().mockImplementation((url) => {
+    if (url === '/api/auth/me') return json({ user: null });
     if (url.startsWith('/api/software')) return json(software);
     if (url.startsWith('/api/effects?')) return json(list);
     if (url === '/api/effects/test-blocks') return json(detail);
@@ -173,4 +184,68 @@ it('shows the breakdown for the chosen software', async () => {
 it('says when an effect does not exist', async () => {
   open('/effects/nope');
   expect(await screen.findByRole('heading', { name: 'This effect does not exist' })).toBeInTheDocument();
+});
+
+const emptyList = { ...list, items: [], totalItems: 0, totalPages: 0 };
+
+it('sends visitors to log in and brings them back to the effect', async () => {
+  const router = open('/effects/test-blocks');
+  await userEvent.click(await screen.findByRole('link', { name: 'Log in to save this effect' }));
+  answer('POST', '/api/auth/login', () => json({ user: sam }));
+  answer('GET', '/api/me/saved/test-blocks', () => json({ saved: false, tried: false }));
+  await userEvent.type(screen.getByLabelText('Email'), 'sam@example.com');
+  await userEvent.type(screen.getByLabelText('Password'), 'a long password');
+  await userEvent.click(screen.getByRole('button', { name: 'Log in' }));
+  expect(await screen.findByRole('button', { name: 'Save' })).toBeInTheDocument();
+  expect(router.state.location.pathname).toBe('/effects/test-blocks');
+  expect(screen.getByText('sam')).toBeInTheDocument();
+});
+
+it('shows sign-up problems next to the field', async () => {
+  const message = 'This username is already in use.';
+  answer('POST', '/api/auth/register', () => json({ message, fields: [{ field: 'username', message }] }, 409));
+  open('/signup');
+  await userEvent.type(await screen.findByLabelText('Email'), 'sam@example.com');
+  await userEvent.type(screen.getByLabelText('Username'), 'sam');
+  await userEvent.type(screen.getByLabelText('Password'), 'a long password');
+  await userEvent.click(screen.getByRole('button', { name: 'Create account' }));
+  expect(await screen.findByText(message)).toBeInTheDocument();
+  expect(screen.getByLabelText('Username')).toHaveAccessibleDescription(message);
+  expect(screen.getByLabelText('Email')).toHaveValue('sam@example.com');
+});
+
+it('saves an effect and marks it as tried', async () => {
+  answer('GET', '/api/auth/me', () => json({ user: sam }));
+  answer('GET', '/api/me/saved/test-blocks', () => json({ saved: false, tried: false }));
+  answer('PUT', '/api/me/saved/test-blocks', () => json({ saved: true, tried: false }));
+  answer('PATCH', '/api/me/saved/test-blocks', () => json({ saved: true, tried: true }));
+  open('/effects/test-blocks');
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled());
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+  await userEvent.click(await screen.findByRole('button', { name: 'Tried it' }));
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Tried it' })).toHaveAttribute('aria-pressed', 'true'));
+});
+
+it('asks for a login before showing the list', async () => {
+  const router = open('/my-list');
+  expect(await screen.findByRole('heading', { name: 'Log in' })).toBeInTheDocument();
+  expect(router.state.location.search).toBe('?next=%2Fmy-list');
+});
+
+it('forgets the list after logging out', async () => {
+  answer('GET', '/api/auth/me', () => json({ user: sam }));
+  answer('GET', '/api/me/saved?page=1', () => json({ ...list, items: [{ ...list.items[0], tried: true }] }));
+  answer('POST', '/api/auth/logout', () => Promise.resolve(new Response(null, { status: 204 })));
+  open('/my-list');
+  expect(await screen.findByRole('button', { name: 'Tried it: Test blocks' })).toHaveAttribute('aria-pressed', 'true');
+  await userEvent.click(screen.getByRole('button', { name: 'Log out' }));
+  expect(await screen.findByRole('heading', { name: 'Log in' })).toBeInTheDocument();
+  expect(screen.queryByText('Test blocks')).not.toBeInTheDocument();
+});
+
+it('explains how to fill an empty list', async () => {
+  answer('GET', '/api/auth/me', () => json({ user: sam }));
+  answer('GET', '/api/me/saved?page=1', () => json(emptyList));
+  open('/my-list');
+  expect(await screen.findByRole('heading', { name: 'You have not saved any effects' })).toBeInTheDocument();
 });
