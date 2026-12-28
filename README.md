@@ -2,7 +2,7 @@
 
 Look up how a video editing effect is done, even when you don't know its name.
 
-In development. Browsing, filters and the frame-by-frame player work, using placeholder effects.
+In development. Browsing, search, filters and the frame-by-frame player work, using placeholder effects.
 
 ## Run it
 
@@ -55,6 +55,18 @@ After that, `docker compose up -d --wait` and the two `npm run dev` commands are
 | `frontend/` | `npm run lint`, `npm test`, `npm run build` |
 
 The backend tests start their own PostgreSQL in Docker, so Docker must be running.
+
+## Search score
+
+`npm run search:score` in `backend/` searches for each description in a file and counts how often
+the right effect is in the top 5. The included file describes the placeholder effects, so its
+result only shows that the check runs. To score real effects, pass a file in the same format:
+
+```
+npm run search:score -- search-check/descriptions.json
+```
+
+The descriptions should come from people who saw the clip but not the effect page.
 
 ## Placeholder effects
 
