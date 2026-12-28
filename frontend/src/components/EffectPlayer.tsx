@@ -14,10 +14,20 @@ interface Props {
   /** The step chosen by the visitor, or null when none is. */
   selected: number | null;
   onSelect: (position: number) => void;
-  onActiveStepChange: (position: number | null) => void;
+  onActiveStepChange?: (position: number | null) => void;
+  /** Reports the frame on screen, for example to set the time of a step. */
+  onFrameChange?: (frame: number) => void;
 }
 
-export function EffectPlayer({ title, clip, steps, selected, onSelect, onActiveStepChange }: Props) {
+export function EffectPlayer({
+  title,
+  clip,
+  steps,
+  selected,
+  onSelect,
+  onActiveStepChange,
+  onFrameChange,
+}: Props) {
   const video = useRef<HTMLVideoElement>(null);
   // The frame we last asked for. Seeking takes a moment, so fast key presses count from here.
   const target = useRef(0);
@@ -76,7 +86,8 @@ export function EffectPlayer({ title, clip, steps, selected, onSelect, onActiveS
       return frame >= range.first && frame <= range.last;
     })?.position ?? null;
 
-  useEffect(() => onActiveStepChange(activeStep), [activeStep, onActiveStepChange]);
+  useEffect(() => onActiveStepChange?.(activeStep), [activeStep, onActiveStepChange]);
+  useEffect(() => onFrameChange?.(frame), [frame, onFrameChange]);
 
   const togglePlay = () => {
     const element = video.current;

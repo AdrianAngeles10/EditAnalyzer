@@ -459,6 +459,191 @@ button.primary {
   }
 }
 
+/* Writing an effect */
+
+.page-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 2rem;
+}
+
+.button-link {
+  padding: 0.55rem 1.1rem;
+  border-radius: 3px;
+  background: var(--action);
+  color: #fff;
+  text-decoration: none;
+}
+
+.preview-note {
+  margin-bottom: 1.5rem;
+}
+
+.effect-editor {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(20rem, 1fr);
+  align-items: start;
+  gap: 2rem clamp(1.5rem, 4vw, 3.5rem);
+}
+
+.editor-player {
+  position: sticky;
+  top: 1rem;
+  min-width: 0;
+}
+
+.editor-player .player {
+  position: static;
+}
+
+.no-clip {
+  display: grid;
+  place-items: center;
+  min-height: 18rem;
+  padding: 2rem;
+  background: var(--well);
+  color: #fff;
+  text-align: center;
+}
+
+.editor-form {
+  display: grid;
+  gap: 1.25rem;
+  min-width: 0;
+}
+
+.editor-form > button {
+  justify-self: start;
+}
+
+.field input:not([type='file']),
+.field textarea,
+.field select,
+.setting-list input {
+  width: 100%;
+  min-width: 0;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--ink-soft);
+  border-radius: 3px;
+  background-color: #fff;
+  color: var(--ink);
+  font: inherit;
+}
+
+.field textarea {
+  resize: vertical;
+}
+
+.field [aria-invalid='true'] {
+  border: 2px solid var(--error);
+}
+
+.field .text-button,
+.breakdown-fields > .text-button {
+  justify-self: start;
+}
+
+.breakdown-fields {
+  display: grid;
+  gap: 1.25rem;
+  padding-top: 1.75rem;
+  border-top: 0.5rem solid var(--label);
+}
+
+.breakdown-fields > button {
+  justify-self: start;
+}
+
+.times {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: 1rem;
+}
+
+.time {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: 0.35rem;
+}
+
+.time .field {
+  width: 100%;
+}
+
+.step-list {
+  display: grid;
+  gap: 1.5rem;
+  list-style: none;
+}
+
+.step-fields fieldset {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0 0 1.5rem;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.step-fields legend {
+  margin-bottom: 0.75rem;
+  padding: 0.1rem 0.6rem;
+  background: var(--label);
+  font: 600 1.1rem var(--display);
+}
+
+.setting-list {
+  display: grid;
+  gap: 0.5rem;
+  list-style: none;
+}
+
+.setting-list li {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+}
+
+.curve-image {
+  max-width: 100%;
+  height: auto;
+}
+
+.save-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  display: grid;
+  gap: 0.6rem;
+  padding-block: 1rem;
+  border-top: 1px solid var(--line);
+  background: var(--page);
+}
+
+@media (max-width: 56rem) {
+  .effect-editor {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .editor-player {
+    position: static;
+  }
+}
+
 /* Effect page */
 
 .effect {

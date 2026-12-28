@@ -6,8 +6,11 @@ import { Layout } from './components/Layout';
 import { Message } from './components/Message';
 import { AccountPage } from './pages/AccountPage';
 import { BrowsePage } from './pages/BrowsePage';
+import { EffectFormPage } from './pages/EffectFormPage';
 import { EffectPage } from './pages/EffectPage';
+import { EffectPreviewPage } from './pages/EffectPreviewPage';
 import { MyClipsPage } from './pages/MyClipsPage';
+import { MyEffectsPage } from './pages/MyEffectsPage';
 import { MyListPage } from './pages/MyListPage';
 
 export const routes: RouteObject[] = [
@@ -16,6 +19,10 @@ export const routes: RouteObject[] = [
     children: [
       { path: '/', element: <BrowsePage /> },
       { path: '/effects/:slug', element: <EffectPage /> },
+      { path: '/my-effects', element: <MyEffectsPage /> },
+      { path: '/my-effects/new', element: <EffectFormPage key="new" /> },
+      { path: '/my-effects/:id', element: <EffectFormPage key="edit" /> },
+      { path: '/my-effects/:id/preview', element: <EffectPreviewPage /> },
       { path: '/my-clips', element: <MyClipsPage /> },
       { path: '/my-list', element: <MyListPage /> },
       // The keys keep a half-filled form or an error from carrying over to the other page.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { frameAt, frameCount, seekTime, stepFrames } from './frames';
+import { frameAt, frameCount, frameStartMs, seekTime, stepFrames } from './frames';
 
 const clips = [
   { name: '24', durationMs: 3000, fpsNum: 24, fpsDen: 1 },
@@ -18,6 +18,13 @@ describe('frames', () => {
   it.each(clips)('a time on a frame boundary at $name fps belongs to the frame it starts', (clip) => {
     for (let frame = 0; frame < frameCount(clip); frame++) {
       expect(frameAt(clip, (frame * clip.fpsDen) / clip.fpsNum)).toBe(frame);
+    }
+  });
+
+  it.each(clips)('a step stored in milliseconds at $name fps keeps its exact frames', (clip) => {
+    for (let frame = 0; frame < frameCount(clip); frame++) {
+      const step = { startMs: frameStartMs(clip, frame), endMs: frameStartMs(clip, frame + 1) };
+      expect(stepFrames(clip, step)).toEqual({ first: frame, last: frame });
     }
   });
 

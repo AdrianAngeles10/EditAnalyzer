@@ -3,7 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import type { EffectDetail, EffectPage, Step, UploadedClip, User } from './api/types';
+import type { EffectDetail, EffectPage, OwnEffect, Step, Upload, User } from './api/types';
 import { createQueryClient, routes } from './App';
 
 const software = [
@@ -44,6 +44,7 @@ const detail: EffectDetail = {
   summary: 'Test summary',
   type: 'TRANSITION',
   placeholder: true,
+  author: null,
   otherNames: ['mosaic'],
   clip: {
     playbackUrl: '/c.mp4',
@@ -250,17 +251,19 @@ it('explains how to fill an empty list', async () => {
   expect(await screen.findByRole('heading', { name: 'You have not saved any effects' })).toBeInTheDocument();
 });
 
-const clip = (change: Partial<UploadedClip>): UploadedClip => ({
+const clip = (change: Partial<Upload>): Upload => ({
   id: 'c1',
+  kind: 'CLIP',
   status: 'READY',
   fileName: 'edit.mp4',
   problem: null,
   createdAt: '2026-01-01T00:00:00Z',
-  preview: null,
+  clip: null,
+  imageUrl: null,
   ...change,
 });
 
-function openClips(...clips: UploadedClip[]) {
+function openClips(...clips: Upload[]) {
   answer('GET', '/api/auth/me', () => json({ user: sam }));
   answer('GET', '/api/media', () => json({ items: clips }));
   return open('/my-clips');
@@ -293,5 +296,82 @@ it('asks before deleting a clip', async () => {
   await userEvent.click(await screen.findByRole('button', { name: 'Delete edit.mp4' }));
   expect(confirm).toHaveBeenCalled();
   expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'DELETE')).toBe(false);
+  confirm.mockRestore();
+});
+
+const ownEffect: OwnEffect = {
+  id: '7',
+  slug: 'whip-pan',
+  status: 'DRAFT',
+  title: 'Whip pan',
+  summary: 'It slides.',
+  type: 'TRANSITION',
+  otherNames: ['swish'],
+  clipId: 'c1',
+  breakdowns: [
+    {
+      software: 'capcut',
+      difficulty: 'BEGINNER',
+      curveImageId: null,
+      steps: [{ title: 'Blur', body: 'Add blur.', startMs: 0, endMs: 500, settings: [] }],
+    },
+  ],
+};
+
+function openEditor(effect = ownEffect) {
+  answer('GET', '/api/auth/me', () => json({ user: sam }));
+  answer('GET', '/api/media', () => json({ items: [clip({ clip: { ...detail.clip, previewUrl: '/p.mp4' } })] }));
+  answer('GET', '/api/me/effects/7', () => json(effect));
+  return open('/my-effects/7');
+}
+
+const lastSent = () => JSON.parse(String(fetchMock.mock.calls.findLast(([, init]) => init?.body)![1]!.body));
+
+it('sets step times from the frame on screen and sends the whole effect', async () => {
+  openEditor();
+  answer('PUT', '/api/me/effects/7', () => json({ ...ownEffect, ...lastSent() }));
+  const forward = await screen.findByRole('button', { name: 'Forward 1 frame' });
+  await userEvent.click(forward);
+  await userEvent.click(forward);
+  await userEvent.click(screen.getByRole('button', { name: 'Start at this frame' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Add setting' }));
+  await userEvent.type(screen.getByLabelText('Setting name'), 'Blur length');
+  await userEvent.type(screen.getByLabelText('Setting value'), '40');
+  await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+  expect(await screen.findByText('Saved.')).toBeInTheDocument();
+  expect(lastSent().breakdowns[0].steps[0]).toEqual({
+    title: 'Blur',
+    body: 'Add blur.',
+    startMs: 66,
+    endMs: 500,
+    settings: [{ name: 'Blur length', value: '40' }],
+  });
+});
+
+it('keeps a new effect and says what is missing when it cannot be sent for review', async () => {
+  answer('GET', '/api/auth/me', () => json({ user: sam }));
+  answer('GET', '/api/media', () => json({ items: [] }));
+  const stored = { ...ownEffect, clipId: null, breakdowns: [] };
+  answer('POST', '/api/me/effects', () => json(stored, 201));
+  const message = 'Choose a clip that shows the effect.';
+  answer('POST', '/api/me/effects/7/submit', () =>
+    json({ message: 'Some parts are still missing.', fields: [{ field: 'clipId', message }] }, 400),
+  );
+  const router = open('/my-effects/new');
+  await userEvent.type(await screen.findByLabelText('Name'), 'Whip pan');
+  await userEvent.type(screen.getByLabelText('What you see on screen'), 'It slides.');
+  await userEvent.click(screen.getByRole('button', { name: 'Send for review' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Saved, but not sent for review.');
+  expect(screen.getByLabelText('Clip')).toHaveAccessibleDescription(message);
+  expect(router.state.location.pathname).toBe('/my-effects/7');
+});
+
+it('asks before leaving with unsaved changes', async () => {
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+  const router = openEditor();
+  await userEvent.type(await screen.findByLabelText('Name'), '!');
+  await userEvent.click(screen.getByRole('link', { name: 'My list' }));
+  await waitFor(() => expect(confirm).toHaveBeenCalled());
+  expect(router.state.location.pathname).toBe('/my-effects/7');
   confirm.mockRestore();
 });

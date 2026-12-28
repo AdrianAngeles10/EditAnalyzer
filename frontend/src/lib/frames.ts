@@ -35,6 +35,14 @@ export function stepFrames(clip: Timing, step: Pick<Step, 'startMs' | 'endMs'>) 
   return { first, last: Math.max(first, last) };
 }
 
+/**
+ * The time where a frame begins, as whole milliseconds for storing. Rounded down, because rounding
+ * up could land behind the frame and push a step to the next one.
+ */
+export function frameStartMs(clip: Timing, frame: number): number {
+  return Math.min(Math.floor((frame * 1000) / framesPerSecond(clip)), clip.durationMs);
+}
+
 export function formatTime(ms: number): string {
   return `${(ms / 1000).toFixed(2)}s`;
 }
