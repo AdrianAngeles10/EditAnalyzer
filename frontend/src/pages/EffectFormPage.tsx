@@ -1,16 +1,18 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import { Link, useBlocker, useLocation, useNavigate, useParams } from 'react-router';
-import { ApiError, fetchClips, fetchOwnEffect, fetchSoftware, saveEffect, submitEffect, type FieldError } from '../api/client';
-import { EFFECT_TYPES, type EffectDraft, type EffectType, type OwnEffect, type Software, type Upload } from '../api/types';
+import { Link, useBlocker, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
+import { ApiError, fetchOwnEffect, fetchQuestion, fetchSoftware, saveEffect, submitEffect, type FieldError } from '../api/client';
+import { EFFECT_TYPES, type EffectDraft, type EffectType, type OwnEffect, type Software } from '../api/types';
 import { BreakdownFields } from '../components/effect-form/BreakdownFields';
-import { FormField } from '../components/effect-form/FormField';
+import { ClipField, useReadyClips } from '../components/ClipField';
+import { FormField } from '../components/FormField';
 import { EffectPlayer } from '../components/EffectPlayer';
 import { Message } from '../components/Message';
 import { RequireUser } from '../components/RequireUser';
 import {
   changedSince,
   emptyForm,
+  formFromAnswer,
   newBreakdown,
   timelineSteps,
   toDraft,
@@ -21,7 +23,6 @@ import {
 } from '../lib/effect-form';
 import { frameStartMs } from '../lib/frames';
 import { EFFECT_STATUS_LABELS, TYPE_LABELS } from '../lib/labels';
-import { CLIPS_KEY } from '../lib/uploads';
 import { useUser } from '../lib/user';
 
 interface SaveResult {
@@ -56,7 +57,16 @@ function Loader() {
     staleTime: Infinity,
   });
 
-  if (software.isError || effect.isError) {
+  // A new effect can start from the author's best answer: /my-effects/new?question=1&answer=2
+  const [params] = useSearchParams();
+  const questionId = id ? null : params.get('question');
+  const question = useQuery({
+    queryKey: ['question', questionId],
+    queryFn: ({ signal }) => fetchQuestion(questionId!, signal),
+    enabled: questionId !== null,
+  });
+
+  if (software.isError || effect.isError || question.isError) {
     const missing = effect.error instanceof ApiError && effect.error.status === 404;
     return (
       <Message title={missing ? 'This effect does not exist' : 'The form did not load'}>
@@ -64,7 +74,7 @@ function Loader() {
       </Message>
     );
   }
-  if (!software.data || (id && !effect.data)) return <p role="status">Loading</p>;
+  if (!software.data || (id && !effect.data) || (questionId && !question.data)) return <p role="status">Loading</p>;
   if (effect.data?.status === 'REMOVED') {
     return (
       <Message title="An admin removed this effect">
@@ -72,7 +82,19 @@ function Loader() {
       </Message>
     );
   }
-  return <EffectEditor key={id ?? 'new'} effect={effect.data ?? null} software={software.data} />;
+  const answer = question.data?.answers.find((item) => item.id === params.get('answer') && item.canPromote);
+  const source = question.data && answer && { id: answer.id, title: question.data.title, body: answer.body };
+  if (questionId && !source) {
+    return (
+      <Message title="This answer cannot become an effect page">
+        <p>Only your own best answer can, and only once.</p>
+        <Link to={`/questions/${questionId}`}>Back to the question</Link>
+      </Message>
+    );
+  }
+  return (
+    <EffectEditor key={id ?? 'new'} effect={effect.data ?? null} software={software.data} source={source} />
+  );
 }
 
 /** Asks before leaving with unsaved changes, both inside the site and when closing the tab. */
@@ -92,14 +114,23 @@ function useLeaveWarning(unsaved: boolean, saved: { current: boolean }) {
   }, [unsaved]);
 }
 
-function EffectEditor({ effect, software }: { effect: OwnEffect | null; software: Software[] }) {
+interface EditorProps {
+  effect: OwnEffect | null;
+  software: Software[];
+  /** The author's best answer that a new effect starts from. */
+  source?: { id: string; title: string; body: string };
+}
+
+function EffectEditor({ effect, software, source }: EditorProps) {
   const client = useQueryClient();
   const navigate = useNavigate();
   const location = useLocation();
   const isAdmin = useUser()?.role === 'ADMIN';
-  const clips = useQuery({ queryKey: CLIPS_KEY, queryFn: ({ signal }) => fetchClips(signal), refetchOnWindowFocus: 'always' });
+  const clips = useReadyClips();
 
-  const [form, setForm] = useState<EffectForm>(() => (effect ? toForm(effect) : emptyForm()));
+  const [form, setForm] = useState<EffectForm>(() =>
+    effect ? toForm(effect) : source ? formFromAnswer(source, software[0]!.slug) : emptyForm(),
+  );
   const [savedVersion, setSavedVersion] = useState(() => JSON.stringify(toDraft(form)));
   const [activeKey, setActiveKey] = useState<number | null>(null);
   const [selected, setSelected] = useState<number | null>(null);
@@ -119,12 +150,13 @@ function EffectEditor({ effect, software }: { effect: OwnEffect | null; software
 
   const save = useMutation({
     mutationFn: async ({ draft, review }: { draft: EffectDraft; review: boolean }) => {
-      const stored = await saveEffect(effect?.id ?? null, draft);
+      const stored = await saveEffect(effect?.id ?? null, draft, source?.id);
       // From here on the text is safe, even if sending it for review fails.
       client.setQueryData(ownEffectKey(stored.id), stored);
       setSavedVersion(JSON.stringify(draft));
       void client.invalidateQueries({ queryKey: ['saved', 'own-effects'] });
       void client.invalidateQueries({ queryKey: ['effect', stored.slug] });
+      if (source) void client.invalidateQueries({ queryKey: ['question'] });
       const result = review ? await sendForReview(stored.id, draft) : { notice: 'Saved.' };
       if (!effect) {
         // The new effect gets its own address, and the page there shows the result.
@@ -158,8 +190,7 @@ function EffectEditor({ effect, software }: { effect: OwnEffect | null; software
   const fields = (result.fields ?? []).filter(({ field }) => !sent || !changedSince(sent, draftNow, field));
   const errorFor = (name: string) => fields.find(({ field }) => field === name)?.message;
 
-  const ready = clips.data?.filter((upload): upload is Upload & { clip: NonNullable<Upload['clip']> } => upload.clip !== null) ?? [];
-  const clip = ready.find(({ id }) => id === form.clipId)?.clip;
+  const clip = clips.find(({ id }) => id === form.clipId)?.clip;
   const active = form.breakdowns.find(({ key }) => key === activeKey) ?? form.breakdowns[0];
   const nameOf = (slug: string) => software.find((item) => item.slug === slug)?.name ?? slug;
   const unused = software.filter(({ slug }) => !form.breakdowns.some((item) => item.software === slug));
@@ -201,6 +232,7 @@ function EffectEditor({ effect, software }: { effect: OwnEffect | null; software
         <div>
           <h1>{effect ? 'Edit effect' : 'Write an effect'}</h1>
           {effect && <p>{EFFECT_STATUS_LABELS[status]}</p>}
+          {source && <p>Your answer is in the first step. Split it up, and add a clip of your own that shows the effect.</p>}
         </div>
 
         <FormField label="Name" error={errorFor('title')}>
@@ -258,23 +290,12 @@ function EffectEditor({ effect, software }: { effect: OwnEffect | null; software
             </select>
           )}
         </FormField>
-        <FormField label="Clip" error={errorFor('clipId')}>
-          {(control) => (
-            <select {...control} value={form.clipId} onChange={(event) => change({ clipId: event.target.value })}>
-              <option value="">No clip yet</option>
-              {ready.map((upload) => (
-                <option key={upload.id} value={upload.id}>
-                  {upload.fileName}
-                </option>
-              ))}
-            </select>
-          )}
-        </FormField>
-        <p>
-          <a href="/my-clips" target="_blank" rel="noreferrer">
-            Upload a clip in a new tab
-          </a>
-        </p>
+        <ClipField
+          clips={clips}
+          value={form.clipId}
+          error={errorFor('clipId')}
+          onChange={(clipId) => change({ clipId })}
+        />
 
         {form.breakdowns.map((breakdown, index) => (
           <BreakdownFields

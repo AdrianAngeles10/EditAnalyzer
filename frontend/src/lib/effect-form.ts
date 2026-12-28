@@ -60,6 +60,14 @@ export const emptyForm = (): EffectForm => ({
   breakdowns: [],
 });
 
+/** Starts an effect page from an answer. The author still has to say what people see on screen. */
+export const formFromAnswer = (answer: { title: string; body: string }, software: string): EffectForm => ({
+  ...emptyForm(),
+  // A question may be longer than the name of an effect.
+  title: answer.title.slice(0, 120),
+  breakdowns: [{ ...newBreakdown(software), steps: [{ ...newStep('0'), body: answer.body }] }],
+});
+
 export const toSeconds = (ms: number) => String(ms / 1000);
 const toMs = (seconds: string) => Math.round(Number(seconds) * 1000);
 

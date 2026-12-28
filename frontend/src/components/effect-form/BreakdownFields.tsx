@@ -2,7 +2,7 @@ import { DIFFICULTIES, type Difficulty, type Software } from '../../api/types';
 import { newStep, type BreakdownForm, type StepForm } from '../../lib/effect-form';
 import { DIFFICULTY_LABELS } from '../../lib/labels';
 import { CurveImageField } from './CurveImageField';
-import { FormField } from './FormField';
+import { FormField } from '../FormField';
 import { StepFields } from './StepFields';
 
 interface Props {

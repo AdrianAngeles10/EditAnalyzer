@@ -14,6 +14,8 @@ export function useSetUser() {
   const client = useQueryClient();
   return (user: User | null) => {
     client.removeQueries({ queryKey: ['saved'] });
+    // Questions say which posts and votes are the person's own. The open page loads them again.
+    void client.resetQueries({ queryKey: ['question'] });
     client.setQueryData(USER_KEY, user);
   };
 }

@@ -17,6 +17,12 @@ export function Layout() {
         <Link className="site-name" to="/">
           EditorAnalyzer
         </Link>
+        <nav className="main-nav" aria-label="Main">
+          <NavLink to="/" end>
+            Effects
+          </NavLink>
+          <NavLink to="/questions">Questions</NavLink>
+        </nav>
         <nav aria-label="Account">
           {user && (
             <>

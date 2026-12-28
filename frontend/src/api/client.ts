@@ -4,6 +4,9 @@ import type {
   EffectPage,
   OwnEffect,
   OwnEffectSummary,
+  QuestionDetail,
+  QuestionInput,
+  QuestionPage,
   SavedPage,
   SavedState,
   Software,
@@ -145,9 +148,37 @@ export const fetchOwnEffect = (id: string, signal?: AbortSignal) =>
 export const fetchOwnPreview = (id: string, signal?: AbortSignal) =>
   get<EffectDetail>(`/me/effects/${encodeURIComponent(id)}/preview`, signal);
 
-export const saveEffect = (id: string | null, draft: EffectDraft) =>
-  id ? send<OwnEffect>('PUT', `/me/effects/${id}`, draft) : send<OwnEffect>('POST', '/me/effects', draft);
+/** @param sourceAnswerId for a new effect that grows out of the author's best answer */
+export const saveEffect = (id: string | null, draft: EffectDraft, sourceAnswerId?: string) =>
+  id
+    ? send<OwnEffect>('PUT', `/me/effects/${id}`, draft)
+    : send<OwnEffect>('POST', '/me/effects', { ...draft, sourceAnswerId });
 
 export const submitEffect = (id: string) => send<OwnEffect>('POST', `/me/effects/${id}/submit`);
 
 export const deleteEffect = (id: string) => send<void>('DELETE', `/me/effects/${id}`);
+
+export const fetchQuestions = (page: number, onlyOpen: boolean, signal?: AbortSignal) =>
+  get<QuestionPage>(`/questions?page=${page}&show=${onlyOpen ? 'open' : 'all'}`, signal);
+
+const questionPath = (id: string) => `/questions/${encodeURIComponent(id)}`;
+
+export const fetchQuestion = (id: string, signal?: AbortSignal) => get<QuestionDetail>(questionPath(id), signal);
+
+export const saveQuestion = (id: string | null, input: QuestionInput) =>
+  id ? send<QuestionDetail>('PUT', questionPath(id), input) : send<QuestionDetail>('POST', '/questions', input);
+
+export const deleteQuestion = (id: string) => send<void>('DELETE', questionPath(id));
+
+export const acceptAnswer = (questionId: string, answerId: string | null) =>
+  send<QuestionDetail>('PUT', `${questionPath(questionId)}/accepted-answer`, { answerId });
+
+export const addAnswer = (questionId: string, body: string) =>
+  send<QuestionDetail>('POST', `${questionPath(questionId)}/answers`, { body });
+
+export const changeAnswer = (id: string, body: string) => send<void>('PUT', `/answers/${id}`, { body });
+
+export const deleteAnswer = (id: string) => send<void>('DELETE', `/answers/${id}`);
+
+export const voteForAnswer = (id: string, up: boolean) =>
+  send<{ votes: number; voted: boolean }>(up ? 'PUT' : 'DELETE', `/answers/${id}/vote`);

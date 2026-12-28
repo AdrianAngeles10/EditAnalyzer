@@ -3,7 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import type { EffectDetail, EffectPage, OwnEffect, Step, Upload, User } from './api/types';
+import type { EffectDetail, EffectPage, OwnEffect, QuestionDetail, Step, Upload, User } from './api/types';
 import { createQueryClient, routes } from './App';
 
 const software = [
@@ -374,4 +374,92 @@ it('asks before leaving with unsaved changes', async () => {
   await waitFor(() => expect(confirm).toHaveBeenCalled());
   expect(router.state.location.pathname).toBe('/my-effects/7');
   confirm.mockRestore();
+});
+
+const question: QuestionDetail = {
+  id: '3',
+  title: 'How does it break up?',
+  body: 'On the beat.',
+  author: 'kim',
+  mine: false,
+  clipId: null,
+  clip: detail.clip,
+  momentMs: 1500,
+  createdAt: '2026-01-01T12:00:00Z',
+  edited: false,
+  answers: [
+    {
+      id: '9',
+      body: 'Use a mosaic.',
+      author: 'lee',
+      mine: false,
+      accepted: false,
+      votes: 1,
+      voted: false,
+      createdAt: '2026-01-02T12:00:00Z',
+      edited: false,
+      effectSlug: null,
+      canPromote: false,
+    },
+  ],
+};
+
+it('opens a question at the marked moment and lets visitors read only', async () => {
+  answer('GET', '/api/questions/3', () => json(question));
+  open('/questions/3');
+  expect(await screen.findByText(/^Frame 45 of 89/)).toBeInTheDocument();
+  expect(await screen.findByRole('link', { name: 'Log in to answer or vote' })).toHaveAttribute(
+    'href',
+    '/login?next=%2Fquestions%2F3',
+  );
+  expect(screen.queryByRole('button', { name: /Helpful/ })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Choose as best answer' })).not.toBeInTheDocument();
+});
+
+it('votes, and only offers the best answer choice to the person who asked', async () => {
+  let current = question;
+  answer('GET', '/api/auth/me', () => json({ user: sam }));
+  answer('GET', '/api/questions/3', () => json(current));
+  answer('PUT', '/api/answers/9/vote', () => {
+    current = { ...question, answers: [{ ...question.answers[0]!, votes: 2, voted: true }] };
+    return json({ votes: 2, voted: true });
+  });
+  open('/questions/3');
+  await userEvent.click(await screen.findByRole('button', { name: /^Helpful, 1 vote/ }));
+  expect(await screen.findByRole('button', { name: /^Helpful, 2 votes/ })).toHaveAttribute('aria-pressed', 'true');
+  expect(screen.queryByRole('button', { name: 'Choose as best answer' })).not.toBeInTheDocument();
+});
+
+it('needs a marked moment before a question can be posted', async () => {
+  answer('GET', '/api/auth/me', () => json({ user: sam }));
+  answer('GET', '/api/media', () => json({ items: [clip({ clip: { ...detail.clip, previewUrl: '/p.mp4' } })] }));
+  answer('POST', '/api/questions', () => json({ ...question, mine: true }, 201));
+  answer('GET', '/api/questions/3', () => json({ ...question, mine: true }));
+  const router = open('/questions/new?title=blocky%20thing');
+  expect(await screen.findByLabelText('Your question')).toHaveValue('blocky thing');
+  await screen.findByRole('option', { name: 'edit.mp4' });
+  await userEvent.selectOptions(screen.getByLabelText('Clip'), 'edit.mp4');
+  await userEvent.click(screen.getByRole('button', { name: 'Post question' }));
+  expect(screen.getByRole('alert')).toHaveTextContent('Mark the moment in the clip first.');
+
+  await userEvent.click(screen.getByRole('button', { name: 'Forward 1 frame' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Mark this frame' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Post question' }));
+  await waitFor(() => expect(router.state.location.pathname).toBe('/questions/3'));
+  expect(lastSent()).toEqual({ title: 'blocky thing', body: '', clipId: 'c1', momentMs: 33 });
+});
+
+it("starts an effect page from the author's best answer", async () => {
+  answer('GET', '/api/auth/me', () => json({ user: sam }));
+  answer('GET', '/api/media', () => json({ items: [] }));
+  const best = { ...question.answers[0]!, mine: true, accepted: true, canPromote: true };
+  answer('GET', '/api/questions/3', () => json({ ...question, answers: [best] }));
+  answer('POST', '/api/me/effects', () => json(ownEffect, 201));
+  open('/my-effects/new?question=3&answer=9');
+  expect(await screen.findByLabelText('What to do')).toHaveValue('Use a mosaic.');
+  await userEvent.type(screen.getByLabelText('What you see on screen'), 'It breaks up.');
+  await userEvent.type(screen.getByLabelText('Title'), 'Mosaic');
+  await userEvent.type(screen.getByLabelText('Ends at (seconds)'), '1');
+  await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+  await waitFor(() => expect(lastSent()).toMatchObject({ sourceAnswerId: '9', title: 'How does it break up?' }));
 });

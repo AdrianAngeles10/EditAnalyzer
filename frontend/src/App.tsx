@@ -9,9 +9,12 @@ import { BrowsePage } from './pages/BrowsePage';
 import { EffectFormPage } from './pages/EffectFormPage';
 import { EffectPage } from './pages/EffectPage';
 import { EffectPreviewPage } from './pages/EffectPreviewPage';
+import { AskPage } from './pages/AskPage';
 import { MyClipsPage } from './pages/MyClipsPage';
 import { MyEffectsPage } from './pages/MyEffectsPage';
 import { MyListPage } from './pages/MyListPage';
+import { QuestionPage } from './pages/QuestionPage';
+import { QuestionsPage } from './pages/QuestionsPage';
 
 export const routes: RouteObject[] = [
   {
@@ -19,6 +22,10 @@ export const routes: RouteObject[] = [
     children: [
       { path: '/', element: <BrowsePage /> },
       { path: '/effects/:slug', element: <EffectPage /> },
+      { path: '/questions', element: <QuestionsPage /> },
+      { path: '/questions/new', element: <AskPage key="new" /> },
+      { path: '/questions/:id', element: <QuestionPage /> },
+      { path: '/questions/:id/edit', element: <AskPage key="edit" /> },
       { path: '/my-effects', element: <MyEffectsPage /> },
       { path: '/my-effects/new', element: <EffectFormPage key="new" /> },
       { path: '/my-effects/:id', element: <EffectFormPage key="edit" /> },

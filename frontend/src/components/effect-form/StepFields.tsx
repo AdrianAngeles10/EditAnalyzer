@@ -1,5 +1,5 @@
 import { newSetting, type SettingForm, type StepForm } from '../../lib/effect-form';
-import { FormField } from './FormField';
+import { FormField } from '../FormField';
 
 interface Props {
   number: number;

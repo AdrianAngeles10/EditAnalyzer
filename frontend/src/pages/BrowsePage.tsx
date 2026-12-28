@@ -1,5 +1,5 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { useSearchParams } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { fetchEffects, fetchSoftware } from '../api/client';
 import { DIFFICULTIES, EFFECT_TYPES } from '../api/types';
 import { EffectCardLink } from '../components/EffectCardLink';
@@ -112,10 +112,16 @@ export function BrowsePage() {
           }
         >
           {q && (
-            <p>
-              Try other words for what moves or changes on screen
-              {(software || difficulty || type) && ', or remove a filter'}. Asking other editors is coming later.
-            </p>
+            <>
+              <p>
+                Try other words for what moves or changes on screen
+                {(software || difficulty || type) && ', or remove a filter'}. If you have a clip of it, you can ask
+                other editors.
+              </p>
+              <Link className="button-link" to={`/questions/new?title=${encodeURIComponent(q.slice(0, 150))}`}>
+                Ask how it's done
+              </Link>
+            </>
           )}
           {(filtered || page > 1) && (
             <button type="button" onClick={() => setParams({})}>
