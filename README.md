@@ -2,7 +2,8 @@
 
 Look up how a video editing effect is done, even when you don't know its name.
 
-In development. Browsing, search, filters and the frame-by-frame player work, using placeholder effects.
+In development. Browsing, search, the frame-by-frame player, accounts and
+saved effects work, using placeholder effects.
 
 ## Run it
 
@@ -35,6 +36,17 @@ Open http://localhost:5173.
 
 After that, `docker compose up -d --wait` and the two `npm run dev` commands are enough. Run
 `npm run db:setup` again when new migrations arrive.
+
+## Manage accounts
+
+From `backend/`:
+
+```
+npm run user make-admin sam@example.com
+npm run user reset-password sam@example.com
+```
+
+The second one prints a new password and logs the person out everywhere.
 
 ## Layout
 
