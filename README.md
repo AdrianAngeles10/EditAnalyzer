@@ -2,34 +2,61 @@
 
 Look up how a video editing effect is done, even when you don't know its name.
 
-## Status
+In development. Browsing, filters and the frame-by-frame player work, using placeholder effects.
 
-In development. The database schema and the web pages exist. The API is not written yet, so the
-pages have no data to show when run on their own.
+## Run it
+
+You need [Node.js](https://nodejs.org) 22.18 or newer and [Docker Desktop](https://www.docker.com/products/docker-desktop/).
+
+The first time, from the project folder:
+
+```
+docker compose up -d --wait
+cd backend
+npm ci
+npm run db:setup
+cd ../frontend
+npm ci
+```
+
+Then start the API and the website in two terminals:
+
+```
+cd backend
+npm run dev
+```
+
+```
+cd frontend
+npm run dev
+```
+
+Open http://localhost:5173.
+
+After that, `docker compose up -d --wait` and the two `npm run dev` commands are enough. Run
+`npm run db:setup` again when new migrations arrive.
 
 ## Layout
 
 | Folder | Contents |
 |---|---|
-| `backend/` | Database migrations. The Spring Boot API goes here. |
-| `frontend/` | React and TypeScript web app |
+| `backend/src/` | API in Node.js, Express and TypeScript |
+| `backend/migrations/` | Database changes, run in order. Never edit one that has already run; add a new one. |
+| `backend/placeholder/` | Placeholder effects for development |
+| `frontend/` | Website in React and TypeScript |
 | `docs/api.md` | API reference |
 | `scripts/` | Generates the placeholder clips (needs FFmpeg) |
 
-## Frontend
+## Checks
 
-Needs Node.js 22.12 or newer.
+| Folder | Commands |
+|---|---|
+| `backend/` | `npm run typecheck`, `npm run lint`, `npm test` |
+| `frontend/` | `npm run lint`, `npm test`, `npm run build` |
 
-```
-cd frontend
-npm ci
-npm run dev
-```
-
-Checks: `npm run lint`, `npm test`, `npm run build`.
+The backend tests start their own PostgreSQL in Docker, so Docker must be running.
 
 ## Placeholder effects
 
 Effects marked "Placeholder" are for testing. Their clips are drawn by FFmpeg and their steps are
-dummy text. They live in `backend/src/main/resources/db/placeholder`, apart from the real
-migrations, so production never loads them.
+dummy text. The command that loads them refuses to run in production.
