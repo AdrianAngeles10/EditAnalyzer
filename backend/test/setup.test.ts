@@ -33,6 +33,9 @@ it('replaces placeholders without touching real effects', async () => {
   ]);
 });
 
-it('refuses to start in production without a database address', () => {
-  expect(() => loadConfig({ NODE_ENV: 'production' })).toThrow('DATABASE_URL');
+it('refuses to start in production without its secrets', () => {
+  const env = { NODE_ENV: 'production', DATABASE_URL: 'postgres://x', SESSION_SECRET: 'x'.repeat(32) };
+  expect(() => loadConfig({ ...env, DATABASE_URL: undefined })).toThrow('DATABASE_URL');
+  expect(() => loadConfig({ ...env, SESSION_SECRET: undefined })).toThrow('SESSION_SECRET');
+  expect(loadConfig(env).production).toBe(true);
 });

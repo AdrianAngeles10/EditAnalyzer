@@ -2,6 +2,8 @@
 
 All paths start with `/api`. Only published effects are returned.
 
+## Effects
+
 | Method and path | Result |
 |---|---|
 | `GET /effects` | A page of effects |
@@ -24,6 +26,32 @@ first. Titles and other names count most, then the summary, then the steps. With
 effect comes first.
 
 When `software` and `difficulty` are both given, the same breakdown must match both.
+
+## Accounts
+
+| Method and path | Body | Result |
+|---|---|---|
+| `POST /auth/register` | `email`, `username`, `password` | Creates an account and logs in |
+| `POST /auth/login` | `email`, `password` | Logs in |
+| `POST /auth/logout` | | Ends the session |
+| `GET /auth/me` | | The logged-in user, or null |
+
+Logging in sets an HTTP-only session cookie. Failed logins and new accounts are limited per address;
+over the limit the answer is 429.
+
+## Saved effects
+
+These need a login (401 without one) and only ever touch the caller's own list.
+
+| Method and path | Body | Result |
+|---|---|---|
+| `GET /me/saved?page=` | | Saved effects, newest first |
+| `GET /me/saved/{slug}` | | `saved` and `tried` for one effect |
+| `PUT /me/saved/{slug}` | | Saves the effect |
+| `PATCH /me/saved/{slug}` | `tried` | Marks the effect as tried or not |
+| `DELETE /me/saved/{slug}` | | Removes the effect |
+
+## Errors and formats
 
 Errors are JSON with a `message`. A bad parameter gives 400 and a list of `fields`.
 

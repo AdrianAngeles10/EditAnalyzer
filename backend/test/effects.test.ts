@@ -2,15 +2,15 @@ import type { Pool } from 'pg';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, inject, it, vi } from 'vitest';
 import type { EffectPage } from '../../frontend/src/api/types.ts';
-import { createApp } from '../src/app.ts';
 import { createPool } from '../src/db/pool.ts';
+import { testApp } from './app.ts';
 
 let pool: Pool;
-let app: ReturnType<typeof createApp>;
+let app: ReturnType<typeof testApp>;
 
 beforeAll(() => {
   pool = createPool(inject('databaseUrl'));
-  app = createApp(pool, 'https://media.test');
+  app = testApp(pool);
 });
 
 afterAll(() => pool.end());
@@ -272,7 +272,7 @@ it('lists software by name', async () => {
 it('does not show internal errors to visitors', async () => {
   const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
   const broken = { query: () => Promise.reject(new Error('secret detail')) } as unknown as Pool;
-  const response = await request(createApp(broken, '')).get('/api/software').expect(500);
+  const response = await request(testApp(broken)).get('/api/software').expect(500);
   expect(response.text).not.toContain('secret detail');
   expect(log).toHaveBeenCalled();
   log.mockRestore();

@@ -5,7 +5,13 @@ import { createPool } from './db/pool.ts';
 const config = loadConfig();
 const pool = createPool(config.databaseUrl);
 
-const server = createApp(pool, config.mediaBaseUrl).listen(config.port, (error) => {
+const server = createApp(pool, {
+  mediaBaseUrl: config.mediaBaseUrl,
+  sessionSecret: config.sessionSecret,
+  secureCookies: config.production,
+  proxies: config.proxies,
+  limits: { failedLogins: 10, registrations: 10 },
+}).listen(config.port, (error) => {
   if (error) throw error;
   console.log(`API ready at http://localhost:${config.port}/api/health`);
 });

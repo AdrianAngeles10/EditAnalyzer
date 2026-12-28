@@ -1,5 +1,5 @@
 import type { Pool } from 'pg';
-import type { EffectDetail, EffectPage, Software } from '../../../frontend/src/api/types.ts';
+import type { EffectCard, EffectDetail, EffectPage, Software } from '../../../frontend/src/api/types.ts';
 import type { EffectFilters } from './filters.ts';
 
 export const PAGE_SIZE = 24;
@@ -18,6 +18,35 @@ const MATCHES = `
   ))
   and ($4::text is null or e.search_vector @@ any_word_query($4))`;
 
+/** What an effect card needs. Expects the effect as e and its clip as m. */
+export const CARD_COLUMNS = `
+  e.slug, e.title, e.type, e.is_placeholder, m.preview_key, m.poster_key,
+  (select coalesce(json_agg(json_build_object(
+            'slug', s.slug, 'name', s.name, 'difficulty', b.difficulty) order by s.name), '[]')
+   from breakdowns b
+   join software s on s.id = b.software_id
+   where b.effect_id = e.id) as software`;
+
+interface CardRow {
+  slug: string;
+  title: string;
+  type: EffectCard['type'];
+  is_placeholder: boolean;
+  preview_key: string;
+  poster_key: string;
+  software: EffectCard['software'];
+}
+
+export const toCard = (row: CardRow, mediaBaseUrl: string): EffectCard => ({
+  slug: row.slug,
+  title: row.title,
+  type: row.type,
+  placeholder: row.is_placeholder,
+  previewUrl: `${mediaBaseUrl}/${row.preview_key}`,
+  posterUrl: `${mediaBaseUrl}/${row.poster_key}`,
+  software: row.software,
+});
+
 export function createEffectRepository(pool: Pool, mediaBaseUrl: string) {
   const mediaUrl = (key: string) => `${mediaBaseUrl}/${key}`;
 
@@ -29,13 +58,8 @@ export function createEffectRepository(pool: Pool, mediaBaseUrl: string) {
         `select count(*)::int as total from effects e where ${MATCHES}`,
         filters,
       );
-      const { rows } = await pool.query(
-        `select e.slug, e.title, e.type, e.is_placeholder, m.preview_key, m.poster_key,
-           (select coalesce(json_agg(json_build_object(
-                     'slug', s.slug, 'name', s.name, 'difficulty', b.difficulty) order by s.name), '[]')
-            from breakdowns b
-            join software s on s.id = b.software_id
-            where b.effect_id = e.id) as software
+      const { rows } = await pool.query<CardRow>(
+        `select ${CARD_COLUMNS}
          from effects e
          join media_assets m on m.id = e.clip_id
          where ${MATCHES}
@@ -46,15 +70,7 @@ export function createEffectRepository(pool: Pool, mediaBaseUrl: string) {
 
       const totalItems = count.rows[0]!.total;
       return {
-        items: rows.map((row) => ({
-          slug: row.slug,
-          title: row.title,
-          type: row.type,
-          placeholder: row.is_placeholder,
-          previewUrl: mediaUrl(row.preview_key),
-          posterUrl: mediaUrl(row.poster_key),
-          software: row.software,
-        })),
+        items: rows.map((row) => toCard(row, mediaBaseUrl)),
         page,
         pageSize: PAGE_SIZE,
         totalItems,
