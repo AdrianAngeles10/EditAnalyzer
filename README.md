@@ -3,7 +3,7 @@
 Look up how a video editing effect is done, even when you don't know its name.
 
 In development. Browsing, search, the frame-by-frame player, accounts,
-saved effects and clip uploads work, using placeholder effects.
+saved effects, clip uploads and writing effects work, using placeholder effects.
 
 ## Run it
 
@@ -69,6 +69,18 @@ The second one prints a new password and logs the person out everywhere.
 
 The backend tests start their own database and storage in Docker, so Docker must be running. The
 video tests need FFmpeg on Linux and are skipped elsewhere. GitHub Actions runs all of them.
+
+## Write and publish effects
+
+Anyone with an account can write an effect under "My effects" and send it for review. Until there is
+an admin page, approve effects from `backend/`:
+
+```
+npm run effect pending
+npm run effect publish whip-pan
+```
+
+Changing a published effect takes it offline until it is approved again, unless its author is an admin.
 
 ## Uploads
 
