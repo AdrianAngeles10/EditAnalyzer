@@ -3,7 +3,8 @@
 Look up how a video editing effect is done, even when you don't know its name.
 
 In development. Browsing, search, the frame-by-frame player, accounts,
-saved effects, clip uploads and writing effects work, using placeholder effects.
+saved effects, clip uploads, writing effects and the question board work, using
+placeholder effects.
 
 ## Run it
 
