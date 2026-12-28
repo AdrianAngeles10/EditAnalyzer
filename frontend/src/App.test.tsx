@@ -121,6 +121,25 @@ it('offers a way out when no effect matches', async () => {
   expect(router.state.location.search).toBe('');
 });
 
+it('searches by description, keeps the filters, and can be cleared', async () => {
+  const router = open('/?type=COLOR&page=2');
+  await userEvent.type(await screen.findByLabelText('Describe what you see'), '  turns into blocks {Enter}');
+  expect(await screen.findByText(/1 effect for “turns into blocks”/)).toBeInTheDocument();
+  expect(fetchMock.mock.calls.at(-1)![0]).toBe('/api/effects?q=turns+into+blocks&type=COLOR&page=1');
+  await userEvent.click(screen.getByRole('button', { name: 'Clear search' }));
+  expect(router.state.location.search).toBe('?type=COLOR');
+  expect(screen.getByLabelText('Describe what you see')).toHaveValue('');
+});
+
+it('suggests what to do when a description finds nothing', async () => {
+  fetchMock.mockImplementation((url) =>
+    url.startsWith('/api/software') ? json(software) : json({ ...list, items: [], totalItems: 0 }),
+  );
+  open('/?q=zzz');
+  expect(await screen.findByRole('heading', { name: 'No effect matches that description' })).toBeInTheDocument();
+  expect(screen.getByLabelText('Describe what you see')).toHaveValue('zzz');
+});
+
 it('steps one frame at a time and stops at the first frame', async () => {
   open('/effects/test-blocks');
   const forward = await screen.findByRole('button', { name: 'Forward 1 frame' });

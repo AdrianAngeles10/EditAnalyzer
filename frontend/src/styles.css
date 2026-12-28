@@ -163,6 +163,56 @@ main {
 
 /* Browse */
 
+.search {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.5rem;
+  max-width: 52rem;
+  margin-top: 1.25rem;
+}
+
+.search label {
+  grid-column: 1 / -1;
+}
+
+.search input {
+  min-height: 3.25rem;
+  padding: 0 1rem;
+  border: 2px solid var(--ink);
+  border-radius: 3px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-size: 1.15rem;
+  text-overflow: ellipsis;
+}
+
+.search input::placeholder {
+  color: #63696d;
+  opacity: 1;
+}
+
+.search button {
+  padding-inline: 1.5rem;
+  border-color: var(--action);
+  background: var(--action);
+  color: #fff;
+}
+
+.result-count {
+  margin-bottom: 1.25rem;
+  overflow-wrap: anywhere;
+}
+
+.text-button {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--action);
+  text-decoration: underline;
+}
+
 .filters {
   display: flex;
   flex-wrap: wrap;

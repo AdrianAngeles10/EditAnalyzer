@@ -16,6 +16,7 @@ async function get<T>(path: string, signal?: AbortSignal): Promise<T> {
 }
 
 export interface EffectFilters {
+  q?: string;
   software?: string;
   difficulty?: string;
   type?: string;

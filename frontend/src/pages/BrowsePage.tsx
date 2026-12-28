@@ -4,21 +4,23 @@ import { fetchEffects, fetchSoftware } from '../api/client';
 import { DIFFICULTIES, EFFECT_TYPES } from '../api/types';
 import { EffectPreview } from '../components/EffectPreview';
 import { Message } from '../components/Message';
+import { SearchForm } from '../components/SearchForm';
 import { DIFFICULTY_LABELS, TYPE_LABELS } from '../lib/labels';
 
 export function BrowsePage() {
   // Filters live in the address bar, so a filtered list can be shared and the back button works.
   const [params, setParams] = useSearchParams();
+  const q = params.get('q') ?? '';
   const software = params.get('software') ?? '';
   const difficulty = params.get('difficulty') ?? '';
   const type = params.get('type') ?? '';
   const page = Math.max(1, Math.floor(Number(params.get('page'))) || 1);
-  const filtered = Boolean(software || difficulty || type);
+  const filtered = Boolean(q || software || difficulty || type);
 
   const programs = useQuery({ queryKey: ['software'], queryFn: ({ signal }) => fetchSoftware(signal) });
   const effects = useQuery({
-    queryKey: ['effects', { software, difficulty, type, page }],
-    queryFn: ({ signal }) => fetchEffects({ software, difficulty, type, page }, signal),
+    queryKey: ['effects', { q, software, difficulty, type, page }],
+    queryFn: ({ signal }) => fetchEffects({ q, software, difficulty, type, page }, signal),
     placeholderData: keepPreviousData,
   });
 
@@ -34,8 +36,10 @@ export function BrowsePage() {
 
   return (
     <>
-      <title>Effects | EditorAnalyzer</title>
+      <title>{q ? `${q} | EditorAnalyzer` : 'Effects | EditorAnalyzer'}</title>
       <h1>Find the effect you saw</h1>
+
+      <SearchForm query={q} onSearch={(text) => change('q', text)} />
 
       <div className="filters">
         <div className="type-filter" role="group" aria-label="Type">
@@ -89,8 +93,28 @@ export function BrowsePage() {
         </Message>
       )}
 
+      {q && effects.data && effects.data.items.length > 0 && (
+        <p className="result-count" role="status">
+          {effects.data.totalItems === 1 ? '1 effect' : `${effects.data.totalItems} effects`} for “{q}”, best match
+          first.{' '}
+          <button type="button" className="text-button" onClick={() => change('q', '')}>
+            Clear search
+          </button>
+        </p>
+      )}
+
       {effects.data?.items.length === 0 && (
-        <Message title={filtered ? 'No effects match these filters' : 'No effects here yet'}>
+        <Message
+          title={
+            q ? 'No effect matches that description' : filtered ? 'No effects match these filters' : 'No effects here yet'
+          }
+        >
+          {q && (
+            <p>
+              Try other words for what moves or changes on screen
+              {(software || difficulty || type) && ', or remove a filter'}. Asking other editors is coming later.
+            </p>
+          )}
           {(filtered || page > 1) && (
             <button type="button" onClick={() => setParams({})}>
               Show all effects
