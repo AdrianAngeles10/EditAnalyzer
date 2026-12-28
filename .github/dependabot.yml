@@ -1,10 +1,16 @@
+# Routine updates wait 14 days, so a hijacked release has time to be caught.
+# The wait does not apply to security updates.
 version: 2
 updates:
   - package-ecosystem: npm
     directory: /frontend
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 14
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 14
