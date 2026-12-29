@@ -4,9 +4,15 @@ import type {
   EffectPage,
   OwnEffect,
   OwnEffectSummary,
+  PendingEffect,
+  PostType,
   QuestionDetail,
   QuestionInput,
   QuestionPage,
+  RemovedPost,
+  ReportedPost,
+  ReportInput,
+  ReviewedEffect,
   SavedPage,
   SavedState,
   Software,
@@ -182,3 +188,34 @@ export const deleteAnswer = (id: string) => send<void>('DELETE', `/answers/${id}
 
 export const voteForAnswer = (id: string, up: boolean) =>
   send<{ votes: number; voted: boolean }>(up ? 'PUT' : 'DELETE', `/answers/${id}/vote`);
+
+export const sendReport = (report: ReportInput) => send<void>('POST', '/reports', report);
+
+export const fetchReported = async (signal?: AbortSignal) =>
+  (await get<{ items: ReportedPost[] }>('/admin/reports', signal)).items;
+
+export const fetchRemoved = async (signal?: AbortSignal) =>
+  (await get<{ items: RemovedPost[] }>('/admin/removed', signal)).items;
+
+export const fetchPending = async (signal?: AbortSignal) =>
+  (await get<{ items: PendingEffect[] }>('/admin/effects', signal)).items;
+
+const contentPath = (type: PostType, id: string) => `/admin/content/${type.toLowerCase()}/${id}`;
+
+export const removePost = (type: PostType, id: string, reason: string, deleteFiles: boolean) =>
+  send<void>('POST', `${contentPath(type, id)}/remove`, { reason, deleteFiles });
+
+export const dismissReports = (type: PostType, id: string) => send<void>('POST', `${contentPath(type, id)}/dismiss`);
+
+export const restorePost = (type: PostType, id: string) => send<void>('POST', `${contentPath(type, id)}/restore`);
+
+export const blockUser = (username: string) =>
+  send<void>('POST', `/admin/users/${encodeURIComponent(username)}/block`);
+
+const reviewPath = (id: string) => `/admin/effects/${encodeURIComponent(id)}`;
+
+export const fetchReview = (id: string, signal?: AbortSignal) => get<ReviewedEffect>(reviewPath(id), signal);
+
+export const publishEffect = (id: string, version: string) => send<void>('POST', `${reviewPath(id)}/publish`, { version });
+
+export const sendBackEffect = (id: string, note: string) => send<void>('POST', `${reviewPath(id)}/send-back`, { note });

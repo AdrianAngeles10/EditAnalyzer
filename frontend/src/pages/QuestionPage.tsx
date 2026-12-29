@@ -16,6 +16,7 @@ import { Byline } from '../components/Byline';
 import { EffectPlayer } from '../components/EffectPlayer';
 import { FormField } from '../components/FormField';
 import { Message } from '../components/Message';
+import { ReportControl } from '../components/ReportControl';
 import { loginPath } from '../lib/navigation';
 import { useUser } from '../lib/user';
 
@@ -79,6 +80,7 @@ function QuestionView({ question }: { question: QuestionDetail }) {
             </button>
           </div>
         )}
+        {!question.mine && <ReportControl type="QUESTION" post={question.id} name="this question" />}
         {remove.error && (
           <p className="field-error" role="alert">
             {describe(remove.error)}
@@ -188,6 +190,7 @@ function AnswerItem({ answer, question }: { answer: Answer; question: QuestionDe
           </>
         )}
       </div>
+      {!answer.mine && <ReportControl type="ANSWER" post={answer.id} name={`the answer by ${answer.author}`} />}
       {error && (
         <p className="field-error" role="alert">
           {describe(error)}

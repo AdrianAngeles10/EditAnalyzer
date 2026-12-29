@@ -29,6 +29,7 @@ export function Layout() {
               <NavLink to="/my-list">My list</NavLink>
               <NavLink to="/my-effects">My effects</NavLink>
               <NavLink to="/my-clips">My clips</NavLink>
+              {user.role === 'ADMIN' && <NavLink to="/admin">Admin</NavLink>}
               <span className="username">{user.username}</span>
               <button type="button" className="text-button" disabled={logOut.isPending} onClick={() => logOut.mutate()}>
                 Log out

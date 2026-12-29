@@ -3,7 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import type { EffectDetail, EffectPage, OwnEffect, QuestionDetail, Step, Upload, User } from './api/types';
+import type { EffectDetail, EffectPage, OwnEffect, QuestionDetail, ReportedPost, Step, Upload, User } from './api/types';
 import { createQueryClient, routes } from './App';
 
 const software = [
@@ -303,6 +303,7 @@ const ownEffect: OwnEffect = {
   id: '7',
   slug: 'whip-pan',
   status: 'DRAFT',
+  reviewNote: null,
   title: 'Whip pan',
   summary: 'It slides.',
   type: 'TRANSITION',
@@ -462,4 +463,75 @@ it("starts an effect page from the author's best answer", async () => {
   await userEvent.type(screen.getByLabelText('Ends at (seconds)'), '1');
   await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
   await waitFor(() => expect(lastSent()).toMatchObject({ sourceAnswerId: '9', title: 'How does it break up?' }));
+});
+
+const reportedPost: ReportedPost = {
+  type: 'QUESTION',
+  id: '3',
+  text: 'How does it break up?',
+  path: '/questions/3',
+  author: 'kim',
+  canBlockAuthor: true,
+  posterUrl: null,
+  reports: [
+    { id: '1', reason: 'STOLEN', details: 'Mine', reporter: null, contactEmail: 'a@example.com', createdAt: '2026-01-01T00:00:00Z' },
+  ],
+};
+
+const boss: User = { username: 'boss', role: 'ADMIN' };
+
+it('lets a visitor report a question without an account', async () => {
+  answer('GET', '/api/questions/3', () => json(question));
+  answer('POST', '/api/reports', () => Promise.resolve(new Response(null, { status: 204 })));
+  open('/questions/3');
+  await userEvent.click(await screen.findByRole('button', { name: 'Report this question' }));
+  await userEvent.selectOptions(screen.getByLabelText('What is wrong?'), 'STOLEN');
+  await userEvent.click(screen.getByRole('button', { name: 'Send report' }));
+  expect(await screen.findByText(/An admin will look at your report/)).toBeInTheDocument();
+  expect(lastSent()).toEqual({ type: 'QUESTION', post: '3', reason: 'STOLEN', details: '', contactEmail: '' });
+});
+
+it('does not show the admin page to others', async () => {
+  answer('GET', '/api/auth/me', () => json({ user: sam }));
+  open('/admin');
+  expect(await screen.findByRole('heading', { name: 'Only admins can see this page' })).toBeInTheDocument();
+  expect(screen.queryByRole('link', { name: 'Admin' })).not.toBeInTheDocument();
+  expect(fetchMock.mock.calls.some(([url]) => url.startsWith('/api/admin'))).toBe(false);
+});
+
+it('removes a reported post, and asks again before deleting its clip', async () => {
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
+  let items = [reportedPost];
+  answer('GET', '/api/auth/me', () => json({ user: boss }));
+  answer('GET', '/api/admin/reports', () => json({ items }));
+  answer('POST', '/api/admin/content/question/3/remove', () => {
+    items = [];
+    return Promise.resolve(new Response(null, { status: 204 }));
+  });
+  open('/admin');
+  await userEvent.click(await screen.findByRole('button', { name: 'Remove post' }));
+  await userEvent.type(screen.getByLabelText('Why are you removing it?'), 'Not theirs');
+  await userEvent.click(screen.getByRole('checkbox', { name: /delete the clip for good/ }));
+  await userEvent.click(screen.getByRole('button', { name: 'Remove and delete clip' }));
+  expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'POST')).toBe(false);
+  await userEvent.click(screen.getByRole('button', { name: 'Remove and delete clip' }));
+  expect(await screen.findByText('No open reports.')).toBeInTheDocument();
+  expect(lastSent()).toEqual({ reason: 'Not theirs', deleteFiles: true });
+  confirm.mockRestore();
+});
+
+it('publishes exactly the version the admin looked at', async () => {
+  answer('GET', '/api/auth/me', () => json({ user: boss }));
+  answer('GET', '/api/admin/effects/7', () => json({ effect: detail, version: '2026-01-01T00:00:00.123Z' }));
+  answer('POST', '/api/admin/effects/7/publish', () => json({ message: 'The author changed this effect meanwhile.' }, 409));
+  open('/admin/effects/7');
+  await userEvent.click(await screen.findByRole('button', { name: 'Publish' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('The author changed this effect meanwhile.');
+  expect(lastSent()).toEqual({ version: '2026-01-01T00:00:00.123Z' });
+  expect(screen.getByRole('button', { name: 'Load the new version' })).toBeInTheDocument();
+});
+
+it('shows the author what an admin asked to change', async () => {
+  openEditor({ ...ownEffect, reviewNote: 'Name the font.' });
+  expect(await screen.findByText('Name the font.')).toBeInTheDocument();
 });

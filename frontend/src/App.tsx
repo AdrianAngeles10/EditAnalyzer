@@ -9,6 +9,8 @@ import { BrowsePage } from './pages/BrowsePage';
 import { EffectFormPage } from './pages/EffectFormPage';
 import { EffectPage } from './pages/EffectPage';
 import { EffectPreviewPage } from './pages/EffectPreviewPage';
+import { AdminPage } from './pages/AdminPage';
+import { AdminReviewPage } from './pages/AdminReviewPage';
 import { AskPage } from './pages/AskPage';
 import { MyClipsPage } from './pages/MyClipsPage';
 import { MyEffectsPage } from './pages/MyEffectsPage';
@@ -22,6 +24,8 @@ export const routes: RouteObject[] = [
     children: [
       { path: '/', element: <BrowsePage /> },
       { path: '/effects/:slug', element: <EffectPage /> },
+      { path: '/admin', element: <AdminPage /> },
+      { path: '/admin/effects/:id', element: <AdminReviewPage /> },
       { path: '/questions', element: <QuestionsPage /> },
       { path: '/questions/new', element: <AskPage key="new" /> },
       { path: '/questions/:id', element: <QuestionPage /> },

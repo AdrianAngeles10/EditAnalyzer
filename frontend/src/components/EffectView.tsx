@@ -5,11 +5,12 @@ import { formatTime } from '../lib/frames';
 import { DIFFICULTY_LABELS, TYPE_LABELS } from '../lib/labels';
 import { EffectPlayer } from './EffectPlayer';
 import { Message } from './Message';
+import { ReportControl } from './ReportControl';
 import { SaveControls } from './SaveControls';
 
 interface Props {
   effect: EffectDetail;
-  /** Shown to its author before it is public, so there is nothing to save yet. */
+  /** Shown to its author or an admin before it is public, so there is nothing to save or report yet. */
   preview?: boolean;
 }
 
@@ -48,6 +49,7 @@ export function EffectView({ effect, preview = false }: Props) {
             This is a placeholder for testing. The clip and steps are not a real breakdown.
           </p>
         )}
+        {!preview && !effect.placeholder && <ReportControl type="EFFECT" post={effect.slug} name="this effect" />}
       </header>
 
       {/* A new key resets the player when the steps change. */}

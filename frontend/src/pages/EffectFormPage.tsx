@@ -232,6 +232,12 @@ function EffectEditor({ effect, software, source }: EditorProps) {
         <div>
           <h1>{effect ? 'Edit effect' : 'Write an effect'}</h1>
           {effect && <p>{EFFECT_STATUS_LABELS[status]}</p>}
+          {effect?.reviewNote && (
+            <div className="review-note">
+              <strong>An admin asks for a change</strong>
+              <p className="post-text">{effect.reviewNote}</p>
+            </div>
+          )}
           {source && <p>Your answer is in the first step. Split it up, and add a clip of your own that shows the effect.</p>}
         </div>
 
