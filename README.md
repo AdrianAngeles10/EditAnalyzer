@@ -3,8 +3,8 @@
 Look up how a video editing effect is done, even when you don't know its name.
 
 In development. Browsing, search, the frame-by-frame player, accounts,
-saved effects, clip uploads, writing effects and the question board work, using
-placeholder effects.
+saved effects, clip uploads, writing effects, the question board, reports and the
+admin page work, using placeholder effects.
 
 ## Run it
 
@@ -45,6 +45,7 @@ From `backend/`:
 ```
 npm run user make-admin sam@example.com
 npm run user reset-password sam@example.com
+npm run user unblock sam@example.com
 ```
 
 The second one prints a new password and logs the person out everywhere.
@@ -73,15 +74,17 @@ video tests need FFmpeg on Linux and are skipped elsewhere. GitHub Actions runs 
 
 ## Write and publish effects
 
-Anyone with an account can write an effect under "My effects" and send it for review. Until there is
-an admin page, approve effects from `backend/`:
+Anyone with an account can write an effect under "My effects" and send it for review. Changing a
+published effect takes it offline until it is approved again, unless its author is an admin.
 
-```
-npm run effect pending
-npm run effect publish whip-pan
-```
+## Admin
 
-Changing a published effect takes it offline until it is approved again, unless its author is an admin.
+Admins get an "Admin" page to approve effects, ask for changes, and handle reports. Make yourself one
+with `npm run user make-admin` (see "Manage accounts").
+
+Removing a post hides it at once and can be undone. "Also delete the clip for good" deletes the files
+too, along with every other post that shows the same clip. Every decision is kept in the
+`moderation_actions` table.
 
 ## Uploads
 
