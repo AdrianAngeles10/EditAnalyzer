@@ -147,6 +147,8 @@ export interface OwnEffect extends EffectDraft {
   id: string;
   slug: string;
   status: EffectStatus;
+  /** What an admin asked to change when sending the effect back. */
+  reviewNote: string | null;
 }
 
 export interface OwnEffectSummary {
@@ -210,4 +212,66 @@ export interface QuestionInput {
   body: string;
   clipId: string;
   momentMs: number;
+}
+
+export type PostType = 'EFFECT' | 'QUESTION' | 'ANSWER';
+
+export type ReportReason = 'STOLEN' | 'HARMFUL' | 'SPAM' | 'OTHER';
+
+export interface ReportInput {
+  type: PostType;
+  /** The address name of an effect, or the ID of a question or answer. */
+  post: string;
+  reason: ReportReason;
+  details: string;
+  /** Optional. Empty when the person does not want an answer. */
+  contactEmail: string;
+}
+
+/** A post with open reports, as admins see it. */
+export interface ReportedPost {
+  type: PostType;
+  id: string;
+  text: string;
+  /** Where the post can be seen on the site. */
+  path: string;
+  author: string | null;
+  canBlockAuthor: boolean;
+  posterUrl: string | null;
+  reports: {
+    id: string;
+    reason: ReportReason;
+    details: string;
+    reporter: string | null;
+    contactEmail: string | null;
+    createdAt: string;
+  }[];
+}
+
+export interface RemovedPost {
+  type: PostType;
+  id: string;
+  text: string;
+  author: string | null;
+  admin: string | null;
+  reason: string;
+  removedAt: string | null;
+  /** False once the clip was deleted for good. */
+  canRestore: boolean;
+}
+
+export interface PendingEffect {
+  id: string;
+  title: string;
+  author: string | null;
+  posterUrl: string | null;
+  /** Whether it was public before and is back because its author changed it. */
+  wasPublic: boolean;
+  updatedAt: string;
+}
+
+export interface ReviewedEffect {
+  effect: EffectDetail;
+  /** Sent back when publishing, to be sure that nothing changed since. */
+  version: string;
 }

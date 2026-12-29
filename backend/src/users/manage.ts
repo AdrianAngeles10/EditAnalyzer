@@ -6,10 +6,11 @@ import { createUserRepository } from './repository.ts';
 
 // Usage: npm run user make-admin sam@example.com
 //        npm run user reset-password sam@example.com
+//        npm run user unblock sam@example.com
 
 const [action, email] = process.argv.slice(2);
-if (!email || (action !== 'make-admin' && action !== 'reset-password')) {
-  console.error('Usage: npm run user <make-admin|reset-password> <email>');
+if (!email || !action || !['make-admin', 'reset-password', 'unblock'].includes(action)) {
+  console.error('Usage: npm run user <make-admin|reset-password|unblock> <email>');
   process.exit(1);
 }
 
@@ -24,6 +25,9 @@ try {
   } else if (action === 'make-admin') {
     await users.makeAdmin(account.id);
     console.log(`${account.username} is now an admin.`);
+  } else if (action === 'unblock') {
+    await users.unblock(account.id);
+    console.log(`${account.username} can log in again.`);
   } else {
     const password = randomBytes(12).toString('base64url');
     await users.changePassword(account.id, await hashPassword(password));

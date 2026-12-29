@@ -189,6 +189,19 @@ describe('deleting', () => {
     expect(await jobs()).toEqual([]);
   });
 
+  it('keeps the record of a clip whose removed post still points at it', async () => {
+    const id = await addClip('REMOVED');
+    await pool.query(
+      `insert into questions (author_id, title, clip_id, moment_ms, status) values ($1, 'Q', $2, 0, 'REMOVED')`,
+      [ownerId, id],
+    );
+    await addJob(pool, 'DELETE_FILES', id);
+    await run();
+    expect(storage.deleteMedia).toHaveBeenCalledWith(`clips/${id}`);
+    expect(await jobs()).toMatchObject([{ status: 'DONE' }]);
+    expect((await clip(id)).status).toBe('REMOVED');
+  });
+
   it('waits until the clip is no longer being processed', async () => {
     const id = await addClip();
     await createQueue(pool).take();

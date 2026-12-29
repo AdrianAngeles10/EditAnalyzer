@@ -109,6 +109,29 @@ To upload, `PUT` the file to `uploadUrl` within ten minutes. The link only accep
 The status goes from `AWAITING_UPLOAD` to `QUEUED`, `PROCESSING`, and then `READY` or `FAILED`. A failed
 upload has a `problem`.
 
+## Reports
+
+`POST /reports` works without a login. The body has a `type` (`EFFECT`, `QUESTION`, `ANSWER`), a `post`
+(the slug of an effect, or the ID of a question or answer), a `reason` (`STOLEN`, `HARMFUL`, `SPAM`,
+`OTHER`), `details` and `contactEmail`. The last two may be empty.
+
+## Admin
+
+Only for admins: 401 without a login, 403 for everyone else.
+
+| Method and path | Body | Result |
+|---|---|---|
+| `GET /admin/reports` | | Posts with open reports |
+| `GET /admin/removed` | | Removed posts |
+| `POST /admin/content/{type}/{id}/remove` | `reason`, `deleteFiles` | Hides the post. With `deleteFiles`, its clip is deleted for good |
+| `POST /admin/content/{type}/{id}/dismiss` | | Keeps the post and closes its reports |
+| `POST /admin/content/{type}/{id}/restore` | | Brings a hidden post back |
+| `GET /admin/effects` | | Effects waiting for review |
+| `GET /admin/effects/{id}` | | One of them in full, with its `version` |
+| `POST /admin/effects/{id}/publish` | `version` | Publishes it, or 409 if it changed since |
+| `POST /admin/effects/{id}/send-back` | `note` | Turns it back into a draft with a note for the author |
+| `POST /admin/users/{username}/block` | | Locks an account out |
+
 ## Errors and formats
 
 Errors are JSON with a `message`. A bad parameter gives 400 and a list of `fields`.

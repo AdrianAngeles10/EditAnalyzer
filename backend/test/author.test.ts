@@ -94,11 +94,11 @@ describe('writing an effect', () => {
       ],
     });
     const effect = await create(sam, content);
-    expect(effect).toEqual({ ...content, id: effect.id, slug: 'whip-pan', status: 'DRAFT' });
+    expect(effect).toEqual({ ...content, id: effect.id, slug: 'whip-pan', status: 'DRAFT', reviewNote: null });
 
     const changed = draft({ title: 'New name', otherNames: [], breakdowns: [] });
     const { body } = await sam.put(`/api/me/effects/${effect.id}`).send(changed).expect(200);
-    expect(body).toEqual({ ...changed, id: effect.id, slug: 'new-name', status: 'DRAFT' });
+    expect(body).toEqual({ ...changed, id: effect.id, slug: 'new-name', status: 'DRAFT', reviewNote: null });
   });
 
   it('keeps drafts private, but shows the author how they will look', async () => {

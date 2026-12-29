@@ -129,7 +129,7 @@ export function createAuthorRepository(pool: Pool, mediaBaseUrl: string) {
 
     async find(authorId: string, id: string): Promise<OwnEffect | null> {
       const { rows } = await pool.query<OwnEffect>(
-        `select e.id, e.slug, e.status, e.title, e.summary, e.type, e.clip_id as "clipId",
+        `select e.id, e.slug, e.status, e.title, e.summary, e.type, e.clip_id as "clipId", e.review_note as "reviewNote",
            (select coalesce(json_agg(n.name order by n.id), '[]')
             from effect_names n
             where n.effect_id = e.id) as "otherNames",
@@ -192,7 +192,9 @@ export function createAuthorRepository(pool: Pool, mediaBaseUrl: string) {
     submit: (author: Author, id: string) =>
       inTransaction(pool, async (client) => {
         const { status } = await lockOwn(client, author.id, id);
-        if (status === 'DRAFT') await client.query(`update effects set status = 'IN_REVIEW' where id = $1`, [id]);
+        if (status === 'DRAFT') {
+          await client.query(`update effects set status = 'IN_REVIEW', review_note = null where id = $1`, [id]);
+        }
       }),
 
     remove: (author: Author, id: string) =>

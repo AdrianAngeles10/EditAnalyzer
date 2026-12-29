@@ -7,6 +7,9 @@ import { effectRoutes } from './effects/routes.ts';
 import { handleErrors, HttpError } from './errors.ts';
 import { createMediaRepository } from './media/repository.ts';
 import { mediaRoutes, type UploadStorage } from './media/routes.ts';
+import { createAdminRepository } from './moderation/admin.ts';
+import { createReportRepository } from './moderation/reports.ts';
+import { adminRoutes, reportRoutes } from './moderation/routes.ts';
 import { createQuestionRepository } from './questions/repository.ts';
 import { answerRoutes, questionRoutes, type PostLimits } from './questions/routes.ts';
 import { createSavedRepository } from './saved/repository.ts';
@@ -21,7 +24,7 @@ export interface AppOptions {
   secureCookies: boolean;
   /** How many proxies stand in front of the API. Needed to see the visitor's real address. */
   proxies: number;
-  limits: AuthLimits & PostLimits & { uploadsPerHour: number };
+  limits: AuthLimits & PostLimits & { uploadsPerHour: number; reportsPerHour: number };
   storage: UploadStorage;
 }
 
@@ -47,7 +50,7 @@ export function createApp(pool: Pool, options: AppOptions) {
   app.use('/api', effectRoutes(effects));
 
   app.use(
-    ['/api/auth', '/api/me', '/api/media', '/api/questions', '/api/answers'],
+    ['/api/auth', '/api/me', '/api/media', '/api/questions', '/api/answers', '/api/reports', '/api/admin'],
     neverCache,
     sameSiteOnly,
     sessions(pool, options.sessionSecret, options.secureCookies),
@@ -70,6 +73,8 @@ export function createApp(pool: Pool, options: AppOptions) {
   const questions = createQuestionRepository(pool, options.mediaBaseUrl);
   app.use('/api/questions', questionRoutes(questions, options.limits));
   app.use('/api/answers', answerRoutes(questions, options.limits));
+  app.use('/api/reports', reportRoutes(createReportRepository(pool), options.limits.reportsPerHour));
+  app.use('/api/admin', adminRoutes(createAdminRepository(pool, options.mediaBaseUrl), effects));
 
   app.use(() => {
     throw new HttpError(404, 'This address does not exist.');

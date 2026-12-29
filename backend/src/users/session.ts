@@ -54,5 +54,13 @@ export const requireUser: RequestHandler = (_request, response, next) => {
   next();
 };
 
+export const requireAdmin: RequestHandler = (request, response, next) => {
+  requireUser(request, response, (error) => {
+    if (error) return next(error);
+    if (currentUser(response).role !== 'ADMIN') throw new HttpError(403, 'Only admins can do this.');
+    next();
+  });
+};
+
 /** The logged-in account. Only use it behind requireUser. */
 export const currentUser = (response: Response) => response.locals.user as Account;

@@ -147,6 +147,9 @@ export function createEffectRepository(pool: Pool, mediaBaseUrl: string) {
     /** How one of the author's own effects will look, whatever its status. */
     preview: (authorId: string, id: string) => findOne('e.id = $1 and e.author_id = $2', [id, authorId]),
 
+    /** An effect that waits for an admin to look at it. */
+    waiting: (id: string) => findOne(`e.id = $1 and e.status = 'IN_REVIEW'`, [id]),
+
     async listSoftware(): Promise<Software[]> {
       const { rows } = await pool.query<Software>('select slug, name from software order by name');
       return rows;

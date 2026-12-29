@@ -8,6 +8,7 @@ export const noLimits = {
   postsPerHour: 1000,
   answersPerHour: 1000,
   votesPerHour: 1000,
+  reportsPerHour: 1000,
 };
 
 export const testApp = (pool: Pool, options: Partial<AppOptions> = {}) =>

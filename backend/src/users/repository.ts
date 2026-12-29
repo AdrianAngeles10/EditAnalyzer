@@ -47,6 +47,10 @@ export function createUserRepository(pool: Pool) {
       await pool.query(`update users set role = 'ADMIN' where id = $1`, [id]);
     },
 
+    async unblock(id: string) {
+      await pool.query(`update users set status = 'ACTIVE' where id = $1`, [id]);
+    },
+
     /** Also logs the person out everywhere, in case someone else had the old password. */
     async changePassword(id: string, passwordHash: string) {
       await pool.query(

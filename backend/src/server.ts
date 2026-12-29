@@ -18,6 +18,7 @@ const server = createApp(pool, {
     postsPerHour: 20,
     answersPerHour: 40,
     votesPerHour: 200,
+    reportsPerHour: 10,
   },
   storage: createStorage(config.storage),
 }).listen(config.port, (error) => {
