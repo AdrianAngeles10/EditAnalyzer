@@ -1,5 +1,5 @@
 import type { Pool, PoolClient } from 'pg';
-import type { Upload, UploadKind, UploadStatus } from '../../../frontend/src/api/types.ts';
+import type { AnalysisStatus, Finding, Upload, UploadKind, UploadStatus } from '../../../frontend/src/api/types.ts';
 import { HttpError } from '../errors.ts';
 import { addJob, inTransaction } from '../jobs/queue.ts';
 
@@ -20,10 +20,11 @@ interface UploadRow {
   fps_den: number;
   width: number;
   height: number;
+  analysis_status: AnalysisStatus;
 }
 
 const COLUMNS = `id, kind, status, file_name, error_code, created_at, size_bytes, playback_key, preview_key,
-  poster_key, image_key, duration_ms, fps_num, fps_den, width, height`;
+  poster_key, image_key, duration_ms, fps_num, fps_den, width, height, analysis_status`;
 const MAX_LISTED = 200;
 const JOB_FOR = { CLIP: 'PROCESS_CLIP', CURVE_IMAGE: 'PROCESS_IMAGE' } as const;
 
@@ -89,6 +90,7 @@ export function createMediaRepository(pool: Pool, mediaBaseUrl: string) {
               height: row.height,
             }
           : null,
+      analysis: row.analysis_status,
       imageUrl: ready && row.kind === 'CURVE_IMAGE' ? mediaUrl(row.image_key) : null,
     };
   };
@@ -134,6 +136,31 @@ export function createMediaRepository(pool: Pool, mediaBaseUrl: string) {
         );
         if (!rows[0]) return false;
         await addJob(client, JOB_FOR[rows[0].kind], id);
+        return true;
+      }),
+
+    async findings(ownerId: string, id: string): Promise<Finding[]> {
+      const { rows } = await pool.query<Finding>(
+        `select f.type, f.start_ms as "startMs", f.end_ms as "endMs"
+         from clip_findings f
+         join media_assets m on m.id = f.media_id
+         where m.id = $2 and m.owner_id = $1 and m.status = 'READY'
+         order by f.start_ms, f.id`,
+        [ownerId, id],
+      );
+      return rows;
+    },
+
+    /** Looks for effects in a clip from before this existed, or again after a failure. */
+    analyze: (ownerId: string, id: string) =>
+      inTransaction(pool, async (client) => {
+        const { rowCount } = await client.query(
+          `update media_assets set analysis_status = 'WAITING'
+           where id = $2 and owner_id = $1 and kind = 'CLIP' and status = 'READY' and analysis_status in ('NONE', 'FAILED')`,
+          [ownerId, id],
+        );
+        if (rowCount !== 1) return false;
+        await addJob(client, 'ANALYZE_CLIP', id);
         return true;
       }),
 

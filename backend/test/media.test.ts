@@ -159,6 +159,24 @@ describe('managing clips', () => {
     await sam.post(`/api/media/${id}/retry`).expect(409);
   });
 
+  it("shows what was found in one's own clip only, and looks again after a failure", async () => {
+    const id = await upload();
+    await pool.query(
+      `update media_assets set status = 'READY', playback_key = 'a', preview_key = 'b', poster_key = 'c',
+         duration_ms = 1000, fps_num = 30, fps_den = 1, width = 1, height = 1, analysis_status = 'DONE'`,
+    );
+    await pool.query(`insert into clip_findings (media_id, type, start_ms, end_ms) values ($1, 'SHAKE', 100, 400)`, [id]);
+    const { body } = await sam.get(`/api/media/${id}/findings`).expect(200);
+    expect(body.items).toEqual([{ type: 'SHAKE', startMs: 100, endMs: 400 }]);
+    await kim.get(`/api/media/${id}/findings`).expect(404);
+    await kim.post(`/api/media/${id}/analyze`).expect(404);
+    await sam.post(`/api/media/${id}/analyze`).expect(409);
+
+    await pool.query(`update media_assets set analysis_status = 'FAILED'; delete from jobs`);
+    expect((await sam.post(`/api/media/${id}/analyze`).expect(200)).body.analysis).toBe('WAITING');
+    expect(await jobTypes()).toEqual(['ANALYZE_CLIP']);
+  });
+
   it('hides a deleted clip at once and queues deleting its files', async () => {
     const id = await upload();
     await sam.delete(`/api/media/${id}`).expect(204);

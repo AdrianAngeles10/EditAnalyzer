@@ -99,6 +99,8 @@ These need a login and only ever touch the caller's own files. Anyone else's fil
 | `POST /media` | `kind`, `fileName`, `sizeBytes`, `rightsConfirmed: true` | A new upload and an `uploadUrl` |
 | `POST /media/{id}/complete` | | Queues the upload once the file has arrived |
 | `GET /media/{id}` | | One upload with its status |
+| `GET /media/{id}/findings` | | What was recognized in a clip, with `type`, `startMs` and `endMs` |
+| `POST /media/{id}/analyze` | | Looks for effects, if nobody has yet or it failed |
 | `POST /media/{id}/retry` | | Tries again after a `TEMPORARY` problem |
 | `DELETE /media/{id}` | | Deletes the upload and its files, unless an effect or question uses it |
 
@@ -107,7 +109,7 @@ To upload, `PUT` the file to `uploadUrl` within ten minutes. The link only accep
 `CURVE_IMAGE` may be PNG, JPEG or WebP, up to 5 MB.
 
 The status goes from `AWAITING_UPLOAD` to `QUEUED`, `PROCESSING`, and then `READY` or `FAILED`. A failed
-upload has a `problem`.
+upload has a `problem`. A clip's `analysis` goes from `NONE` to `WAITING`, and then `DONE` or `FAILED`.
 
 ## Reports
 

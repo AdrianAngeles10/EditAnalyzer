@@ -2,19 +2,21 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Pool, PoolClient } from 'pg';
+import type { ClipAnalyzer } from '../analysis/analyze-clip.ts';
 import type { ClipProcessor } from '../media/process-clip.ts';
 import type { ImageProcessor } from '../media/process-image.ts';
 import { FileError, MAX_CLIP_BYTES, MAX_IMAGE_BYTES } from '../media/rules.ts';
 import { clipFolder, imageFolder, uploadFolder, uploadKey, type Storage } from '../media/storage.ts';
-import { createQueue, HOLD_SECONDS, MAX_ATTEMPTS, type Job } from './queue.ts';
+import { addJob, createQueue, HOLD_SECONDS, MAX_ATTEMPTS, type Job } from './queue.ts';
 
-export type WorkerStorage = Pick<Storage, 'downloadUpload' | 'publish' | 'deleteUploads' | 'deleteMedia'>;
+export type WorkerStorage = Pick<Storage, 'downloadUpload' | 'downloadMedia' | 'publish' | 'deleteUploads' | 'deleteMedia'>;
 
 export interface JobTools {
   pool: Pool;
   storage: WorkerStorage;
   processClip: ClipProcessor;
   processImage: ImageProcessor;
+  analyzeClip: ClipAnalyzer;
   log?: (message: string) => void;
 }
 
@@ -31,6 +33,7 @@ export async function runNextJob({
   storage,
   processClip,
   processImage,
+  analyzeClip,
   log = () => undefined,
 }: JobTools): Promise<boolean> {
   const queue = createQueue(pool);
@@ -45,6 +48,7 @@ export async function runNextJob({
     if (crashedTooOften) throw new Error('The worker stopped during every attempt.');
     if (job.type === 'PROCESS_CLIP') await processUpload(job, clipFolder(job.mediaId), MAX_CLIP_BYTES, makeClip);
     else if (job.type === 'PROCESS_IMAGE') await processUpload(job, imageFolder(job.mediaId), MAX_IMAGE_BYTES, makeImage);
+    else if (job.type === 'ANALYZE_CLIP') await findEffects(job);
     else await deleteFiles(job);
     log(`${job.type} ${job.mediaId}: done`);
   } catch (error) {
@@ -54,6 +58,10 @@ export async function runNextJob({
       log(`${job.type} ${job.mediaId}: gave up. ${reason}`);
       await queue.fail(job, reason, async (client) => {
         if (job.type === 'DELETE_FILES') return;
+        if (job.type === 'ANALYZE_CLIP') {
+          await client.query(`update media_assets set analysis_status = 'FAILED' where id = $1`, [job.mediaId]);
+          return;
+        }
         await client.query(
           `update media_assets set status = 'FAILED', error_code = $2 where id = $1 and status <> 'REMOVED'`,
           [job.mediaId, problem ?? 'TEMPORARY'],
@@ -112,15 +120,19 @@ export async function runNextJob({
         { name: 'preview.mp4', path: clip.previewFile, contentType: 'video/mp4' },
         { name: 'poster.jpg', path: clip.posterFile, contentType: 'image/jpeg' },
       ],
-      save: (client, keyOf) =>
-        client.query(
+      save: async (client, keyOf) => {
+        const saved = await client.query(
           `update media_assets
-           set status = 'READY', error_code = null, playback_key = $2, preview_key = $3, poster_key = $4,
+           set status = 'READY', analysis_status = 'WAITING', error_code = null, playback_key = $2, preview_key = $3, poster_key = $4,
                duration_ms = $5, fps_num = $6, fps_den = $7, width = $8, height = $9
            where id = $1 and status = 'PROCESSING'`,
           [mediaId, keyOf('playback.mp4'), keyOf('preview.mp4'), keyOf('poster.jpg'),
             clip.durationMs, clip.fpsNum, clip.fpsDen, clip.width, clip.height],
-        ),
+        );
+        // The clip can be used right away. Looking for effects in it comes after.
+        if (saved.rowCount === 1) await addJob(client, 'ANALYZE_CLIP', mediaId);
+        return saved;
+      },
     };
   }
 
@@ -136,6 +148,38 @@ export async function runNextJob({
           [mediaId, keyOf('picture.png'), image.width, image.height],
         ),
     };
+  }
+
+  async function findEffects({ mediaId }: Job) {
+    const { rows } = await pool.query(
+      `select playback_key, width, height, fps_num, fps_den from media_assets where id = $1 and status = 'READY'`,
+      [mediaId],
+    );
+    const clip = rows[0];
+    // The owner deleted the clip while the job was waiting.
+    if (!clip) return void (await queue.finish(job!, async () => undefined));
+
+    const folder = await mkdtemp(join(tmpdir(), 'analyze-'));
+    try {
+      const file = join(folder, 'clip.mp4');
+      await storage.downloadMedia(clip.playback_key, file, MAX_CLIP_BYTES * 2);
+      const findings = await analyzeClip(
+        { file, width: clip.width, height: clip.height, fps: clip.fps_num / clip.fps_den },
+        folder,
+      );
+      await queue.finish(job!, async (client) => {
+        await client.query('delete from clip_findings where media_id = $1', [mediaId]);
+        await client.query(
+          `insert into clip_findings (media_id, type, start_ms, end_ms)
+           select $1, type, start_ms, end_ms
+           from unnest($2::text[], $3::integer[], $4::integer[]) as f (type, start_ms, end_ms)`,
+          [mediaId, findings.map(({ type }) => type), findings.map(({ startMs }) => startMs), findings.map(({ endMs }) => endMs)],
+        );
+        await client.query(`update media_assets set analysis_status = 'DONE' where id = $1`, [mediaId]);
+      });
+    } finally {
+      await rm(folder, { recursive: true, force: true });
+    }
   }
 
   async function deleteFiles({ mediaId }: Job) {

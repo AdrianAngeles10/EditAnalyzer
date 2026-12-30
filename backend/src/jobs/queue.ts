@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
 
-export type JobType = 'PROCESS_CLIP' | 'PROCESS_IMAGE' | 'DELETE_FILES';
+export type JobType = 'PROCESS_CLIP' | 'PROCESS_IMAGE' | 'ANALYZE_CLIP' | 'DELETE_FILES';
 
 export interface Job {
   id: string;

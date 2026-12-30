@@ -1,4 +1,5 @@
 import { setTimeout as sleep } from 'node:timers/promises';
+import { analyzeClip } from './analysis/analyze-clip.ts';
 import { loadConfig } from './config.ts';
 import { createPool } from './db/pool.ts';
 import { removeAbandonedUploads, runNextJob } from './jobs/run.ts';
@@ -34,7 +35,7 @@ while (!stopping.signal.aborted) {
       await removeAbandonedUploads(pool);
       lastSweep = Date.now();
     }
-    if (!(await runNextJob({ pool, storage, processClip, processImage, log }))) wait = IDLE_MS;
+    if (!(await runNextJob({ pool, storage, processClip, processImage, analyzeClip, log }))) wait = IDLE_MS;
   } catch (error) {
     // For example the database is restarting, or its tables do not exist yet.
     log(`Waiting: ${error instanceof Error ? error.message || error.name : error}`);

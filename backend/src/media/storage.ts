@@ -52,6 +52,19 @@ export function createStorage(config: StorageConfig) {
     }
   }
 
+  async function download(bucket: string, key: string, file: string, maxBytes: number) {
+    const { Body } = await client.send(new GetObjectCommand({ Bucket: bucket, Key: key }));
+    let received = 0;
+    const limit = new Transform({
+      transform(chunk: Buffer, _encoding, done) {
+        received += chunk.length;
+        if (received > maxBytes) done(new FileError('TOO_BIG', `more than ${maxBytes} bytes`));
+        else done(null, chunk);
+      },
+    });
+    await pipeline(Body as Readable, limit, createWriteStream(file));
+  }
+
   return {
     /** A link that accepts one file of exactly this size, straight from the browser. */
     uploadLink: (key: string, sizeBytes: number) =>
@@ -72,18 +85,10 @@ export function createStorage(config: StorageConfig) {
       }
     },
 
-    async downloadUpload(key: string, file: string, maxBytes: number) {
-      const { Body } = await client.send(new GetObjectCommand({ Bucket: config.uploadBucket, Key: key }));
-      let received = 0;
-      const limit = new Transform({
-        transform(chunk: Buffer, _encoding, done) {
-          received += chunk.length;
-          if (received > maxBytes) done(new FileError('TOO_BIG', `more than ${maxBytes} bytes`));
-          else done(null, chunk);
-        },
-      });
-      await pipeline(Body as Readable, limit, createWriteStream(file));
-    },
+    downloadUpload: (key: string, file: string, maxBytes: number) =>
+      download(config.uploadBucket, key, file, maxBytes),
+
+    downloadMedia: (key: string, file: string, maxBytes: number) => download(config.mediaBucket, key, file, maxBytes),
 
     async publish(key: string, file: string, contentType: string) {
       await client.send(

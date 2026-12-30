@@ -3,6 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, inject, it, vi } fro
 import { createPool } from '../src/db/pool.ts';
 import { addJob, createQueue } from '../src/jobs/queue.ts';
 import { removeAbandonedUploads, runNextJob, type WorkerStorage } from '../src/jobs/run.ts';
+import type { ClipAnalyzer } from '../src/analysis/analyze-clip.ts';
 import type { ClipProcessor } from '../src/media/process-clip.ts';
 import type { ImageProcessor } from '../src/media/process-image.ts';
 import { FileError } from '../src/media/rules.ts';
@@ -12,14 +13,16 @@ let ownerId: string;
 
 const storage = {
   downloadUpload: vi.fn<WorkerStorage['downloadUpload']>(),
+  downloadMedia: vi.fn<WorkerStorage['downloadMedia']>(),
   publish: vi.fn<WorkerStorage['publish']>(),
   deleteUploads: vi.fn<WorkerStorage['deleteUploads']>(),
   deleteMedia: vi.fn<WorkerStorage['deleteMedia']>(),
 };
 const process = vi.fn<ClipProcessor>();
 const processImage = vi.fn<ImageProcessor>();
+const analyzeClip = vi.fn<ClipAnalyzer>();
 
-const run = () => runNextJob({ pool, storage, processClip: process, processImage });
+const run = () => runNextJob({ pool, storage, processClip: process, processImage, analyzeClip });
 
 beforeAll(() => {
   pool = createPool(inject('databaseUrl'));
@@ -34,8 +37,9 @@ beforeEach(async () => {
     `insert into users (email, username, password_hash) values ('sam@example.com', 'sam', 'x') returning id`,
   );
   ownerId = rows[0].id;
-  for (const mock of [...Object.values(storage), process, processImage]) mock.mockReset();
+  for (const mock of [...Object.values(storage), process, processImage, analyzeClip]) mock.mockReset();
   for (const mock of Object.values(storage)) mock.mockResolvedValue(undefined);
+  analyzeClip.mockResolvedValue([]);
   process.mockResolvedValue({
     playbackFile: 'a', previewFile: 'b', posterFile: 'c',
     durationMs: 3000, fpsNum: 30, fpsDen: 1, width: 720, height: 1280,
@@ -67,7 +71,6 @@ describe('processing a clip', () => {
     expect((await clip(id)).preview_key).toMatch(new RegExp(`^clips/${id}/.+/preview\\.mp4$`));
     expect(storage.deleteUploads).toHaveBeenCalledWith(id);
     expect(storage.deleteMedia).not.toHaveBeenCalled();
-    expect(await run()).toBe(false);
   });
 
   it('tries again after a temporary failure, waiting longer each time', async () => {
@@ -121,6 +124,49 @@ it('processes a speed curve picture', async () => {
   await run();
   expect(await clip(rows[0].id)).toMatchObject({ status: 'READY', width: 640 });
   expect((await clip(rows[0].id)).image_key).toMatch(/^images\/.+\/picture\.png$/);
+});
+
+describe('looking for effects', () => {
+  const findings = async (id: string) =>
+    (await pool.query('select type, start_ms, end_ms from clip_findings where media_id = $1 order by start_ms', [id])).rows;
+
+  it('comes after processing and saves what was found', async () => {
+    const id = await addClip();
+    analyzeClip.mockResolvedValue([
+      { type: 'CUT', startMs: 500, endMs: 533 },
+      { type: 'SHAKE', startMs: 900, endMs: 1300 },
+    ]);
+    await run();
+    expect(await clip(id)).toMatchObject({ status: 'READY', analysis_status: 'WAITING' });
+    await run();
+    expect(analyzeClip.mock.calls[0]![0]).toMatchObject({ width: 720, height: 1280, fps: 30 });
+    expect((await clip(id)).analysis_status).toBe('DONE');
+    expect(await findings(id)).toEqual([
+      { type: 'CUT', start_ms: 500, end_ms: 533 },
+      { type: 'SHAKE', start_ms: 900, end_ms: 1300 },
+    ]);
+    expect(await run()).toBe(false);
+  });
+
+  it('leaves the clip usable when it fails', async () => {
+    const id = await addClip();
+    await run();
+    analyzeClip.mockRejectedValue(new Error('out of memory'));
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      expect(await run()).toBe(true);
+      await makeDue();
+    }
+    expect(await run()).toBe(false);
+    expect(await clip(id)).toMatchObject({ status: 'READY', error_code: null, analysis_status: 'FAILED' });
+  });
+
+  it('skips a clip that was deleted meanwhile', async () => {
+    const id = await addClip();
+    await run();
+    await pool.query(`update media_assets set status = 'REMOVED' where id = $1`, [id]);
+    expect(await run()).toBe(true);
+    expect(analyzeClip).not.toHaveBeenCalled();
+  });
 });
 
 describe('when workers stop or compete', () => {
