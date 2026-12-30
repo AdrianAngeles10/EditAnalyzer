@@ -259,6 +259,7 @@ const clip = (change: Partial<Upload>): Upload => ({
   problem: null,
   createdAt: '2026-01-01T00:00:00Z',
   clip: null,
+  analysis: 'NONE',
   imageUrl: null,
   ...change,
 });
@@ -534,4 +535,34 @@ it('publishes exactly the version the admin looked at', async () => {
 it('shows the author what an admin asked to change', async () => {
   openEditor({ ...ownEffect, reviewNote: 'Name the font.' });
   expect(await screen.findByText('Name the font.')).toBeInTheDocument();
+});
+
+function openClip(change: Partial<Upload>) {
+  answer('GET', '/api/auth/me', () => json({ user: sam }));
+  answer('GET', '/api/media/c1', () => json(clip({ clip: { ...detail.clip, previewUrl: '/p.mp4' }, ...change })));
+  return open('/my-clips/c1');
+}
+
+it('shows what was found in a clip, jumps to it and filters by kind', async () => {
+  const items = [
+    { type: 'CUT', startMs: 500, endMs: 533 },
+    { type: 'SHAKE', startMs: 1000, endMs: 1500 },
+    { type: 'ONE_FRAMER', startMs: 2000, endMs: 2033 },
+  ];
+  answer('GET', '/api/media/c1/findings', () => json({ items }));
+  openClip({ analysis: 'DONE' });
+  await userEvent.click(await screen.findByRole('button', { name: 'Shake at 1.00s' }));
+  expect(screen.getByText(/^Frame 30 of 89/)).toBeInTheDocument();
+  expect(screen.getAllByRole('link', { name: 'See how it is done' })[0]).toHaveAttribute('href', '/?q=shake');
+
+  await userEvent.click(screen.getByRole('button', { name: 'One-framers (1)' }));
+  expect(screen.queryByRole('button', { name: 'Shake at 1.00s' })).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: /^Step 1: One-framer/ })).toHaveAttribute('data-finding', 'ONE_FRAMER');
+});
+
+it('offers to look for effects in a clip from before', async () => {
+  answer('POST', '/api/media/c1/analyze', () => json(clip({ clip: { ...detail.clip, previewUrl: '/p.mp4' }, analysis: 'WAITING' })));
+  openClip({ analysis: 'NONE' });
+  await userEvent.click(await screen.findByRole('button', { name: 'Find effects' }));
+  expect(await screen.findByText(/Looking for effects/)).toBeInTheDocument();
 });

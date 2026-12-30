@@ -561,6 +561,75 @@ button.primary {
   transform: translateX(-100%);
 }
 
+/* What is in a clip */
+
+[data-finding='CUT'] {
+  --label: #b9bdc1;
+}
+
+[data-finding='ONE_FRAMER'] {
+  --label: var(--color);
+}
+
+[data-finding='FLASH'] {
+  --label: #f3e27a;
+}
+
+[data-finding='SHAKE'] {
+  --label: var(--text);
+}
+
+[data-finding='ZOOM'] {
+  --label: var(--camera);
+}
+
+[data-finding='SLIDE'] {
+  --label: var(--transition);
+}
+
+[data-finding='SPIN'] {
+  --label: #8fc7f2;
+}
+
+.type-filter button[data-finding] {
+  border-left: 0.6rem solid var(--label);
+}
+
+.clip-page {
+  --label: #b9bdc1;
+}
+
+/* A single frame would be too narrow to see or click. */
+.clip-page .track {
+  height: 2rem;
+}
+
+.clip-page .block {
+  min-width: 0.5rem;
+  padding: 0 0.15rem;
+  background: var(--label);
+  color: var(--ink);
+  font-size: 0.85rem;
+  text-align: center;
+}
+
+.clip-page .block[aria-current] {
+  box-shadow: inset 0 -4px 0 var(--ink);
+}
+
+.findings h2 .text-button {
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+}
+
+@media (min-width: 56.01rem) {
+  .findings {
+    max-height: 60vh;
+    overflow-y: auto;
+  }
+}
+
 /* Reports and admin */
 
 .admin-views {

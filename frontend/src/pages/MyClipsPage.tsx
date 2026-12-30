@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Navigate } from 'react-router';
+import { Link, Navigate } from 'react-router';
 import { ApiError, deleteUpload, fetchClips, retryUpload, uploadFile } from '../api/client';
 import type { Upload } from '../api/types';
 import { EffectPreview } from '../components/EffectPreview';
@@ -146,6 +146,7 @@ function ClipRow({ clip }: { clip: Upload }) {
       <div>
         <p className="clip-name">{clip.fileName}</p>
         <p role="status">{STATUS_LABELS[clip.status]}</p>
+        {clip.clip && <Link to={`/my-clips/${clip.id}`}>See what is in it</Link>}
         {clip.problem && <p className="field-error">{problemText(clip.problem)}</p>}
         {error && (
           <p className="field-error" role="alert">

@@ -10,6 +10,8 @@ interface Props {
   onSelectStep: (step: Step) => void;
   /** A moment to point out, in milliseconds. */
   markMs?: number;
+  /** What kind of effect each step is, in the same order, to color it. */
+  tags?: string[];
 }
 
 /** Places overlapping steps on separate rows, the way tracks work in an editing program. */
@@ -23,7 +25,7 @@ function toTracks(steps: Step[]): Step[][] {
   return tracks;
 }
 
-export function Timeline({ clip, steps, frame, activeStep, onSeek, onSelectStep, markMs }: Props) {
+export function Timeline({ clip, steps, frame, activeStep, onSeek, onSelectStep, markMs, tags }: Props) {
   const total = frameCount(clip);
   const percent = (ms: number) => (Math.min(ms, clip.durationMs) / clip.durationMs) * 100;
 
@@ -48,6 +50,7 @@ export function Timeline({ clip, steps, frame, activeStep, onSeek, onSelectStep,
                 type="button"
                 key={step.position}
                 className="block"
+                data-finding={tags?.[step.position - 1]}
                 aria-current={step.position === activeStep ? 'step' : undefined}
                 aria-label={`Step ${step.position}: ${step.title}, ${formatTime(step.startMs)} to ${formatTime(step.endMs)}`}
                 style={{
@@ -56,7 +59,8 @@ export function Timeline({ clip, steps, frame, activeStep, onSeek, onSelectStep,
                 }}
                 onClick={() => onSelectStep(step)}
               >
-                {step.position}
+                {/* A number does not fit on a very short step. Its label still has it. */}
+                {step.endMs - step.startMs > clip.durationMs * 0.025 && step.position}
               </button>
             ))}
           </div>

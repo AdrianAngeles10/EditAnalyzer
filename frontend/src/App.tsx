@@ -6,6 +6,7 @@ import { Layout } from './components/Layout';
 import { Message } from './components/Message';
 import { AccountPage } from './pages/AccountPage';
 import { BrowsePage } from './pages/BrowsePage';
+import { ClipPage } from './pages/ClipPage';
 import { EffectFormPage } from './pages/EffectFormPage';
 import { EffectPage } from './pages/EffectPage';
 import { EffectPreviewPage } from './pages/EffectPreviewPage';
@@ -35,6 +36,7 @@ export const routes: RouteObject[] = [
       { path: '/my-effects/:id', element: <EffectFormPage key="edit" /> },
       { path: '/my-effects/:id/preview', element: <EffectPreviewPage /> },
       { path: '/my-clips', element: <MyClipsPage /> },
+      { path: '/my-clips/:id', element: <ClipPage /> },
       { path: '/my-list', element: <MyListPage /> },
       // The keys keep a half-filled form or an error from carrying over to the other page.
       { path: '/login', element: <AccountPage key="login" mode="login" /> },

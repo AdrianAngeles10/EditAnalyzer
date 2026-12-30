@@ -19,6 +19,10 @@ interface Props {
   onFrameChange?: (frame: number) => void;
   /** A moment to point out, in milliseconds. The player opens there. */
   markMs?: number;
+  /** What kind of effect each step is, in the same order, to color it. */
+  tags?: string[];
+  /** Shows this moment. A new object jumps there again. */
+  jump?: { ms: number } | null;
 }
 
 const NO_STEPS: Step[] = [];
@@ -32,6 +36,8 @@ export function EffectPlayer({
   onActiveStepChange,
   onFrameChange,
   markMs,
+  tags,
+  jump,
 }: Props) {
   const video = useRef<HTMLVideoElement>(null);
   // The frame we last asked for. Seeking takes a moment, so fast key presses count from here.
@@ -63,6 +69,17 @@ export function EffectPlayer({
     },
     [showFrame],
   );
+
+  const [lastJump, setLastJump] = useState(jump);
+  if (jump && jump !== lastJump) {
+    setLastJump(jump);
+    setFrame(frameOfMs(clip, jump.ms));
+  }
+  useEffect(() => {
+    if (!jump || !video.current) return;
+    target.current = frameOfMs(clip, jump.ms);
+    video.current.currentTime = seekTime(clip, target.current);
+  }, [jump, clip]);
 
   // Follow the video while it plays, and jump back when a looped step ends.
   useEffect(() => {
@@ -165,6 +182,7 @@ export function EffectPlayer({
         onSeek={goTo}
         onSelectStep={selectStep}
         markMs={markMs}
+        tags={tags}
       />
 
       <div className="transport">

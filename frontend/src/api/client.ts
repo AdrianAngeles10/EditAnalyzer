@@ -2,6 +2,7 @@ import type {
   EffectDetail,
   EffectDraft,
   EffectPage,
+  Finding,
   OwnEffect,
   OwnEffectSummary,
   PendingEffect,
@@ -107,7 +108,12 @@ export const changeSaved = (slug: string, change: Partial<SavedState>) =>
 export const fetchClips = async (signal?: AbortSignal) =>
   (await get<{ items: Upload[] }>('/media', signal)).items;
 
-export const fetchUpload = (id: string, signal?: AbortSignal) => get<Upload>(`/media/${id}`, signal);
+export const fetchUpload = (id: string, signal?: AbortSignal) => get<Upload>(`/media/${encodeURIComponent(id)}`, signal);
+
+export const fetchFindings = async (id: string, signal?: AbortSignal) =>
+  (await get<{ items: Finding[] }>(`/media/${id}/findings`, signal)).items;
+
+export const analyzeClip = (id: string) => send<Upload>('POST', `/media/${id}/analyze`);
 
 export const retryUpload = (id: string) => send<Upload>('POST', `/media/${id}/retry`);
 
