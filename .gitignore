@@ -11,8 +11,10 @@ coverage/
 # Editors and OS
 .idea/
 .vscode/
+__pycache__/
 .DS_Store
 Thumbs.db
 
-# Local screenshots
+# Local screenshots and test clips
 Claude outputs/
+test-edits/

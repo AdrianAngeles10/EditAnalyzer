@@ -1,0 +1,570 @@
+#!/usr/bin/env python3
+"""Makes short test edits in popular styles, with a list of what is in each one and when.
+
+They are for testing the effect detection. All artwork is drawn here, so no footage from anyone else
+is involved. The "tune" clips are for adjusting the detection and the "check" clips are for measuring
+it. They use different artwork, timing and strength.
+
+Needs Python 3 with numpy, opencv-python and cairocffi, and FFmpeg.
+Usage: python3 scripts/make-test-edits.py [output folder]
+"""
+import json
+import math
+import random
+import subprocess
+import sys
+from pathlib import Path
+
+import cairocffi as cairo
+import cv2
+import numpy as np
+
+W, H = 540, 960
+ART_W, ART_H = 810, 1440
+BASE = 0.76  # Shows a little less than the whole picture, so that shakes have room.
+FONT = "DejaVu Sans"
+
+PALETTES = {
+    "dusk": ["#1b1035", "#5b2a86", "#e0528a", "#ffb45e", "#0d0a1f", "#ffe9c9"],
+    "sea": ["#06283d", "#1363a0", "#47b5c4", "#dff6ff", "#041520", "#ffd166"],
+    "fire": ["#1a0505", "#7a1414", "#e2572b", "#ffd05a", "#0c0202", "#fff1d6"],
+    "forest": ["#0b1f1a", "#1f5c45", "#7bb661", "#f3e9a6", "#050f0c", "#f28f3b"],
+    "night": ["#070b1c", "#1c2a5e", "#6b7fd7", "#d6e0ff", "#02040c", "#f7f3a1"],
+    "candy": ["#ff9ecb", "#ffc6de", "#b8e6ff", "#fff5b8", "#c04a8b", "#ffffff"],
+    "mint": ["#a8edd0", "#d9fff0", "#ffc9e3", "#fff2c2", "#3f8f83", "#ffffff"],
+    "mono": ["#101010", "#3a3a3a", "#8c8c8c", "#efefef", "#000000", "#ff3b30"],
+}
+
+
+def rgb(color):
+    return tuple(int(color[i : i + 2], 16) / 255 for i in (1, 3, 5))
+
+
+# Artwork ---------------------------------------------------------------------------------------
+
+
+def canvas(width, height):
+    surface = cairo.ImageSurface(cairo.FORMAT_ARGB32, width, height)
+    return surface, cairo.Context(surface)
+
+
+def pixels(surface):
+    """Premultiplied RGBA."""
+    data = np.frombuffer(surface.get_data(), np.uint8).reshape(surface.get_height(), -1, 4)
+    return data[:, : surface.get_width(), [2, 1, 0, 3]].copy()
+
+
+def background(c, p):
+    sky = cairo.LinearGradient(0, 0, 0, ART_H)
+    for stop, color in ((0, p[0]), (0.45, p[1]), (0.75, p[2]), (1, p[3])):
+        sky.add_color_stop_rgb(stop, *rgb(color))
+    c.set_source(sky)
+    c.paint()
+
+
+def figure(c, rng, p, x, base, size):
+    """An original hooded figure with a scarf in the wind."""
+    c.save()
+    c.translate(x, base)
+    c.scale(size * rng.choice((-1, 1)), size)
+    c.set_source_rgb(*rgb(p[4]))
+    c.move_to(-95, 0)
+    c.curve_to(-105, -170, -70, -260, -40, -300)
+    c.curve_to(-75, -345, -60, -430, 0, -440)
+    c.curve_to(60, -430, 75, -345, 40, -300)
+    c.curve_to(70, -260, 105, -170, 95, 0)
+    c.close_path()
+    c.fill()
+    c.set_source_rgb(*rgb(p[1]))
+    c.arc(6, -362, 40, 0, 2 * math.pi)
+    c.fill()
+    c.set_source_rgb(*rgb(p[5]))
+    for eye in (-9, 21):
+        c.save()
+        c.translate(eye, -365)
+        c.scale(1, 0.5)
+        c.arc(0, 0, 8, 0, 2 * math.pi)
+        c.restore()
+        c.fill()
+    c.set_source_rgb(*rgb(p[2]))
+    c.move_to(-46, -300)
+    c.curve_to(0, -270, 30, -280, 48, -305)
+    c.curve_to(120, -330, 190, -260, 270, -310)
+    c.curve_to(200, -230, 120, -270, 60, -262)
+    c.curve_to(20, -240, -30, -250, -46, -300)
+    c.fill()
+    c.restore()
+
+
+def city(c, rng, p):
+    background(c, p)
+    c.set_source_rgba(*rgb(p[5]), 0.95)
+    c.arc(rng.uniform(200, 610), rng.uniform(380, 560), rng.uniform(90, 160), 0, 2 * math.pi)
+    c.fill()
+    for layer, shade in enumerate((0.45, 0.75, 1)):
+        x = -20
+        while x < ART_W:
+            width = rng.uniform(60, 130)
+            top = ART_H - rng.uniform(420, 820) + layer * 170
+            c.set_source_rgba(*rgb(p[4]), shade)
+            c.rectangle(x, top, width, ART_H)
+            c.fill()
+            c.set_source_rgba(*rgb(p[3]), 0.25 + 0.25 * layer)
+            for wy in range(int(top) + 18, ART_H - 40, 30):
+                for wx in range(int(x) + 10, int(x + width) - 14, 22):
+                    if rng.random() < 0.35:
+                        c.rectangle(wx, wy, 9, 14)
+            c.fill()
+            x += width + rng.uniform(-6, 12)
+    figure(c, rng, p, rng.uniform(280, 530), ART_H - 40, rng.uniform(1.4, 1.9))
+
+
+def hills(c, rng, p):
+    background(c, p)
+    c.set_source_rgba(*rgb(p[5]), 0.8)
+    for _ in range(120):
+        c.arc(rng.uniform(0, ART_W), rng.uniform(0, 700), rng.uniform(1, 3.5), 0, 2 * math.pi)
+        c.fill()
+    for layer in range(5):
+        y = 620 + layer * 150
+        c.set_source_rgba(*rgb(p[4] if layer > 2 else p[1]), 0.35 + layer * 0.16)
+        c.move_to(0, ART_H)
+        c.line_to(0, y)
+        x = 0
+        while x < ART_W:
+            x += rng.uniform(40, 110)
+            c.line_to(x, y + rng.uniform(-110, 70))
+        c.line_to(ART_W, ART_H)
+        c.fill()
+    c.set_source_rgb(*rgb(p[4]))
+    for _ in range(26):
+        x, y, s = rng.uniform(0, ART_W), rng.uniform(1100, ART_H), rng.uniform(50, 120)
+        for k in range(3):
+            c.move_to(x - s * 0.4, y - k * s * 0.35)
+            c.line_to(x + s * 0.4, y - k * s * 0.35)
+            c.line_to(x, y - s * 0.75 - k * s * 0.35)
+            c.fill()
+    figure(c, rng, p, rng.uniform(260, 550), ART_H - 120, rng.uniform(1.1, 1.6))
+
+
+def shapes(c, rng, p):
+    c.set_source_rgb(*rgb(p[0]))
+    c.paint()
+    c.set_source_rgba(*rgb(p[2]), 0.55)
+    for y in range(20, ART_H, 45):
+        for x in range(20, ART_W, 45):
+            c.arc(x, y, 5, 0, 2 * math.pi)
+            c.fill()
+    for _ in range(16):
+        c.save()
+        c.translate(rng.uniform(0, ART_W), rng.uniform(0, ART_H))
+        c.rotate(rng.uniform(0, math.pi))
+        c.set_source_rgb(*rgb(rng.choice(p[1:4])))
+        size = rng.uniform(60, 190)
+        kind = rng.randrange(4)
+        if kind == 0:
+            c.arc(0, 0, size * 0.6, 0, 2 * math.pi)
+            c.fill()
+        elif kind == 1:
+            c.rectangle(-size / 2, -size / 2, size, size)
+            c.fill()
+        elif kind == 2:
+            c.set_line_width(18)
+            c.arc(0, 0, size * 0.6, 0, 2 * math.pi)
+            c.stroke()
+        else:
+            c.set_line_width(14)
+            for k in range(4):
+                c.move_to(-size, k * 32)
+                c.line_to(size, k * 32)
+            c.stroke()
+        c.restore()
+    figure(c, rng, p, ART_W / 2, ART_H - 160, 1.9)
+
+
+def make_art(rng, palette, kinds=(city, hills)):
+    surface, c = canvas(ART_W, ART_H)
+    rng.choice(kinds)(c, rng, PALETTES[palette])
+    return pixels(surface)[:, :, :3]
+
+
+def make_text(word, color, size, outline=None):
+    surface, c = canvas(ART_W, 300)
+    c.select_font_face(FONT, cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD)
+    c.set_font_size(size)
+    left, top, width, height = c.text_extents(word)[:4]
+    if width > W * 0.88:
+        c.set_font_size(size * W * 0.88 / width)
+        left, top, width, height = c.text_extents(word)[:4]
+    c.move_to(ART_W / 2 - left - width / 2, 150 - top - height / 2)
+    c.text_path(word)
+    if outline:
+        c.set_source_rgb(*rgb(outline))
+        c.set_line_width(14)
+        c.set_line_join(cairo.LINE_JOIN_ROUND)
+        c.stroke_preserve()
+    c.set_source_rgb(*rgb(color))
+    c.fill()
+    return pixels(surface)
+
+
+def make_sticker(kind, color, size=90):
+    surface, c = canvas(size, size)
+    c.translate(size / 2, size / 2)
+    c.scale(size / 100, size / 100)
+    if kind == "heart":
+        c.move_to(0, 38)
+        c.curve_to(-62, -8, -34, -50, 0, -20)
+        c.curve_to(34, -50, 62, -8, 0, 38)
+    else:
+        for k in range(8):
+            radius = 42 if k % 2 == 0 else 12
+            angle = k * math.pi / 4
+            c.line_to(radius * math.sin(angle), -radius * math.cos(angle))
+        c.close_path()
+    c.set_source_rgb(1, 1, 1)
+    c.set_line_width(8)
+    c.set_line_join(cairo.LINE_JOIN_ROUND)
+    c.stroke_preserve()
+    c.set_source_rgb(*rgb(color))
+    c.fill()
+    return pixels(surface)
+
+
+# Drawing a frame -------------------------------------------------------------------------------
+
+
+def matrix(width, height, x, y, scale, angle):
+    cos, sin = scale * math.cos(angle), scale * math.sin(angle)
+    return np.float32(
+        [
+            [cos, -sin, x - cos * width / 2 + sin * height / 2],
+            [sin, cos, y - sin * width / 2 - cos * height / 2],
+        ]
+    )
+
+
+def view(art, move):
+    x, y, scale, angle = move
+    place = matrix(ART_W, ART_H, W / 2 + x, H / 2 + y, BASE * scale, angle)
+    return cv2.warpAffine(art, place, (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT_101)
+
+
+def paste(frame, layer, x, y, scale=1.0, angle=0.0, alpha=1.0):
+    h, w = layer.shape[:2]
+    warped = cv2.warpAffine(layer, matrix(w, h, x, y, scale, angle), (W, H), flags=cv2.INTER_LINEAR)
+    if alpha < 1:
+        warped = cv2.convertScaleAbs(warped, alpha=alpha)
+    keep = cv2.cvtColor(cv2.bitwise_not(warped[:, :, 3]), cv2.COLOR_GRAY2RGB)
+    return cv2.add(cv2.multiply(frame, keep, scale=1 / 255), warped[:, :, :3])
+
+
+def screen(frame, light):
+    return cv2.bitwise_not(cv2.multiply(cv2.bitwise_not(frame), cv2.bitwise_not(light), scale=1 / 255))
+
+
+def ease_out(t):
+    return 1 - (1 - min(max(t, 0), 1)) ** 3
+
+
+def ease_both(t):
+    t = min(max(t, 0), 1)
+    return t * t * t * (t * (6 * t - 15) + 10)
+
+
+# Edits -----------------------------------------------------------------------------------------
+
+
+class Edit:
+    """Shots on a timeline. Every effect that is added also writes down when it happens."""
+
+    def __init__(self, name, fps, seconds, rng):
+        self.name, self.fps, self.rng = name, fps, rng
+        self.count = round(fps * seconds)
+        self.shots, self.moves, self.layers = [], [], []
+        self.full, self.white, self.labels = {}, {}, []
+
+    def label(self, kind, start, end):
+        self.labels.append(
+            {
+                "type": kind,
+                "startMs": math.floor(start * 1000 / self.fps),
+                "endMs": math.floor(min(end, self.count) * 1000 / self.fps),
+            }
+        )
+
+    def frames(self, seconds):
+        return max(1, round(seconds * self.fps))
+
+    def shot(self, start, art, cut=True):
+        self.shots.append((start, art))
+        if cut and start > 0:
+            self.label("CUT", start, start + 1)
+
+    def move(self, start, end, change):
+        """change gets the frame and returns what to add to x, y and angle, and to multiply scale by."""
+        self.moves.append((start, end, change))
+
+    def shake(self, start, length, strength):
+        rng, end = self.rng, min(start + length, self.count)
+        step = max(1, round(self.fps / 30))
+        side = rng.choice((-1, 1))
+        jumps = {}
+        for k in range(length // step + 2):
+            fade = 1 - 0.7 * k * step / length
+            side = -side
+            jumps[k] = (
+                side * strength * fade * rng.uniform(0.7, 1.1),
+                rng.uniform(-1, 1) * strength * fade * 0.9,
+                rng.uniform(-1, 1) * 0.012,
+            )
+        self.move(start, end, lambda f: (*jumps[(f - start) // step][:2], 1, jumps[(f - start) // step][2]))
+        self.label("SHAKE", start, end)
+
+    def zoom(self, start, length, begin, finish, ease=ease_out):
+        end = min(start + length, self.count)
+        self.move(start, end, lambda f: (0, 0, begin + (finish - begin) * ease((f - start) / length), 0))
+        self.label("ZOOM", start, end)
+
+    def one_framer(self, frame, art):
+        if frame >= self.count - 1:
+            return
+        self.full[frame] = art
+        self.label("ONE_FRAMER", frame, frame + 1)
+
+    def flash(self, start, length, peak=1.0):
+        for k in range(length):
+            if start + k < self.count:
+                self.white[start + k] = peak * (1 - k / length)
+        self.label("FLASH", start, min(start + length, self.count))
+
+    def layer(self, draw):
+        self.layers.append(draw)
+
+    def where(self, f):
+        x = y = angle = 0.0
+        scale = 1.0
+        for start, end, change in self.moves:
+            if start <= f < end:
+                dx, dy, by, turn = change(f)
+                x, y, scale, angle = x + dx, y + dy, scale * by, angle + turn
+        return x, y, scale, angle
+
+    def frame(self, f):
+        if f in self.full:
+            picture = cv2.resize(self.full[f], (W, H), interpolation=cv2.INTER_AREA)
+        else:
+            art = [art for start, art in self.shots if start <= f][-1]
+            picture = view(art, self.where(f))
+        for draw in self.layers:
+            picture = draw(picture, f)
+        if f in self.white:
+            white = np.full_like(picture, 255)
+            picture = cv2.addWeighted(white, self.white[f], picture, 1 - self.white[f], 0)
+        return picture
+
+    def save(self, folder):
+        path = folder / f"{self.name}.mp4"
+        command = (
+            f"ffmpeg -v error -y -f rawvideo -pix_fmt rgb24 -s {W}x{H} -r {self.fps} -i - "
+            "-c:v libx264 -preset veryfast -crf 26 -pix_fmt yuv420p -movflags +faststart"
+        ).split()
+        writer = subprocess.Popen([*command, str(path)], stdin=subprocess.PIPE)
+        for f in range(self.count):
+            writer.stdin.write(self.frame(f).tobytes())
+        writer.stdin.close()
+        if writer.wait() != 0:
+            raise SystemExit(f"FFmpeg could not write {path}")
+        self.labels.sort(key=lambda item: (item["startMs"], item["type"]))
+        return {"file": path.name, "effects": self.labels}
+
+
+def spin(edit, start, length, turn):
+    edit.move(start, start + length, lambda f: (0, 0, 1, turn * (1 - ease_out((f - start) / length))))
+    edit.label("SPIN", start, start + length)
+
+
+def slide(edit, start, length, dx, dy, next_art):
+    """One smooth push across two pictures, with the cut hidden in the fastest moment."""
+    middle = start + length // 2
+
+    def change(f):
+        part = ease_both((f - start) / length)
+        part = part if f < middle else part - 1
+        return dx * part, dy * part, 1, 0
+
+    edit.move(start, start + length, change)
+    edit.shot(middle, next_art)
+    edit.label("SLIDE", start, start + length)
+
+
+def jugg(name, rng):
+    edit = Edit(name, 30, 7, rng)
+    palettes = rng.sample(["dusk", "fire", "night", "sea"], 3)
+    beat = edit.frames(rng.uniform(0.55, 0.75))
+    start = 0
+    while start < edit.count - 8:
+        edit.shot(start, make_art(rng, rng.choice(palettes)))
+        kind = rng.choice(("shake", "zoom", "both", "flash"))
+        if kind in ("shake", "both"):
+            edit.shake(start + (0 if kind == "shake" else 6), rng.randint(9, 13), rng.uniform(16, 34))
+        if kind in ("zoom", "both"):
+            edit.zoom(start, 6 if kind == "both" else 9, rng.uniform(1.25, 1.5), 1)
+        if kind == "flash":
+            edit.flash(start, rng.randint(3, 5))
+        if rng.random() < 0.6 and beat > 16:
+            edit.one_framer(start + rng.randint(14, beat - 2), make_art(rng, "mono", (shapes, city)))
+        start += beat
+    return edit
+
+
+def flow(name, rng):
+    edit = Edit(name, 60, 7, rng)
+    palettes = ["sea", "night", "dusk", "forest"]
+    edit.shot(0, make_art(rng, rng.choice(palettes)))
+    start = edit.frames(0.6)
+    while start < edit.count - 80:
+        length = edit.frames(rng.uniform(0.6, 0.9))
+        kind = rng.choice(("slide", "slide", "zoom", "spin"))
+        if kind == "slide":
+            dx, dy = rng.choice(((W, 0), (-W, 0), (0, H * 0.7), (0, -H * 0.7)))
+            slide(edit, start, length, dx, dy, make_art(rng, rng.choice(palettes)))
+        elif kind == "zoom":
+            edit.zoom(start, length, 1, rng.uniform(1.3, 1.6), lambda t: math.sin(math.pi * ease_both(t)))
+        else:
+            edit.shot(start, make_art(rng, rng.choice(palettes)))
+            spin(edit, start, length, rng.choice((-1, 1)) * rng.uniform(0.5, 0.9))
+        start += length + edit.frames(rng.uniform(0.3, 0.6))
+    return edit
+
+
+def mograph(name, rng):
+    edit = Edit(name, 30, 7, rng)
+    beat = edit.frames(rng.uniform(0.9, 1.2))
+    for start in range(0, edit.count - 10, beat):
+        palette = rng.choice(["mono", "candy", "sea", "fire"])
+        edit.shot(start, make_art(rng, palette, (shapes,)))
+        if rng.random() < 0.6:
+            edit.zoom(start, rng.randint(9, 14), rng.uniform(1.25, 1.45), 1)
+        color = tuple(int(v * 255) for v in rgb(PALETTES[palette][5]))
+        x, y = rng.randint(120, W - 120), rng.randint(250, H - 250)
+
+        def rings(frame, f, start=start, color=color, x=x, y=y):
+            part = (f - start - 8) / 14
+            if 0 <= part < 1:
+                for k in range(2):
+                    size = int(280 * ease_out(part) * (1 - 0.3 * k))
+                    cv2.circle(frame, (x, y), size, color, max(1, int(26 * (1 - part))), cv2.LINE_AA)
+            return frame
+
+        edit.layer(rings)
+    return edit
+
+
+def typography(name, rng):
+    edit = Edit(name, 30, 7, rng)
+    words = "MOVE FAST THEN SLOW DOWN AND BREATHE KEEP GOING UNTIL IT FEELS RIGHT".split()
+    first = rng.randrange(4)
+    beat = edit.frames(rng.uniform(0.38, 0.5))
+    edit.shot(0, make_art(rng, "mono"))
+    half = beat * (edit.count // beat // 2)
+    edit.shot(half, make_art(rng, rng.choice(["fire", "night"])))
+    for n, start in enumerate(range(0, edit.count, beat)):
+        text = make_text(words[(first + n) % len(words)], rng.choice(["#ffffff", "#ffd05a", "#ff3b30"]), 150)
+        y, tilt = H / 2 + rng.uniform(-150, 150), rng.uniform(-0.08, 0.08)
+
+        def show(frame, f, start=start, text=text, y=y, tilt=tilt):
+            if not start <= f < start + beat:
+                return frame
+            return paste(frame, text, W / 2, y, 1 + 0.5 * (1 - ease_out((f - start) / 6)), tilt)
+
+        edit.layer(show)
+    return edit
+
+
+def candy(name, rng):
+    edit = Edit(name, 30, 7, rng)
+    beat = edit.frames(rng.uniform(0.85, 1.1))
+    stickers = [make_sticker(k, c) for k in ("heart", "star") for c in ("#ff5fa2", "#7ac8ff", "#ffd84d")]
+    spots = [
+        (rng.choice(stickers), rng.uniform(0, W), rng.uniform(0, H), rng.uniform(0.4, 1), rng.uniform(0, 6))
+        for _ in range(16)
+    ]
+    for start in range(0, edit.count - 10, beat):
+        edit.shot(start, make_art(rng, rng.choice(["candy", "mint"]), (shapes, hills, city)))
+        if rng.random() < 0.65:
+            edit.zoom(start + 4, 12, 1, rng.uniform(1.14, 1.25), lambda t: math.sin(math.pi * t))
+
+    def sprinkle(frame, f):
+        for sticker, x, y, size, phase in spots:
+            beating = 0.75 + 0.25 * math.sin(f / edit.fps * 5 + phase)
+            rise = (y - f * 1.6) % (H + 100) - 50
+            frame = paste(frame, sticker, x + 12 * math.sin(f / 14 + phase), rise, size * beating, phase / 9)
+        return frame
+
+    edit.layer(sprinkle)
+    word = make_text(rng.choice(["so sweet", "cutie", "sugar rush"]), "#ff5fa2", 90, "#ffffff")
+    edit.layer(lambda frame, f: paste(frame, word, W / 2, H * 0.82 + 8 * math.sin(f / 5)))
+    edit.label("OVERLAY", 0, edit.count)
+    return edit
+
+
+def overlay(name, rng):
+    edit = Edit(name, 30, 7, rng)
+    beat = edit.frames(rng.uniform(1.2, 1.6))
+    for start in range(0, edit.count - 10, beat):
+        edit.shot(start, make_art(rng, rng.choice(["dusk", "forest", "night"])))
+        if start and rng.random() < 0.5:
+            edit.flash(start, rng.randint(4, 7), 0.9)
+    noise = np.random.default_rng(rng.randrange(10**6))
+    grain = [noise.integers(0, 30, (H, W), np.uint8) for _ in range(8)]
+    ys, xs = np.mgrid[0:H, 0:W].astype(np.float32)
+    leak = np.exp(-(((xs - W * 0.5) / 105) ** 2 + ((ys - H * 0.4) / 420) ** 2))
+    leak = (leak[:, :, None] * np.float32([255, 120, 50])).astype(np.uint8)
+
+    def texture(frame, f):
+        drift = np.float32([[1, 0, W * 0.6 * math.sin(f / 40)], [0, 1, 0]])
+        frame = screen(frame, cv2.warpAffine(leak, drift, (W, H)))
+        frame = cv2.add(frame, cv2.cvtColor(grain[f % 8], cv2.COLOR_GRAY2RGB))
+        x = (f * 37) % W
+        cv2.line(frame, (x, 0), (x + 3, H), (235, 230, 220), 1, cv2.LINE_AA)
+        return frame
+
+    edit.layer(texture)
+    edit.label("OVERLAY", 0, edit.count)
+    for _ in range(2):
+        edit.one_framer(rng.randint(6, edit.count - 6), make_art(rng, "mono", (shapes,)))
+    return edit
+
+
+def plain(name, rng):
+    """No effects at all: a slightly unsteady camera and someone walking past. Nothing should be found."""
+    edit = Edit(name, 30, 6, rng)
+    edit.shot(0, make_art(rng, rng.choice(["forest", "sea"])))
+    a, b = rng.uniform(1.1, 1.7), rng.uniform(0.7, 1.3)
+    edit.move(0, edit.count, lambda f: (5 * math.sin(f / 30 * a * 2), 4 * math.sin(f / 30 * b * 2), 1, 0))
+    surface, c = canvas(400, 480)
+    figure(c, rng, PALETTES["fire"], 200, 470, 0.9)
+    person = pixels(surface)
+    edit.layer(lambda frame, f: paste(frame, person, -100 + f * 4, H * 0.7 + 5 * abs(math.sin(f / 5))))
+    return edit
+
+
+STYLES = [jugg, flow, mograph, typography, candy, overlay, plain]
+
+
+def main():
+    out = Path(sys.argv[1] if len(sys.argv) > 1 else Path(__file__).parent.parent / "test-edits")
+    for group, seeds in (("tune", (11, 12, 13)), ("check", (71, 72, 73))):
+        folder = out / group
+        folder.mkdir(parents=True, exist_ok=True)
+        clips = []
+        for style in STYLES:
+            for n, seed in enumerate(seeds, 1):
+                clips.append(style(f"{style.__name__}-{n}", random.Random(f"{style.__name__} {seed}")).save(folder))
+        (folder / "effects.json").write_text(json.dumps(clips, indent=2) + "\n")
+        print(f"{folder}: {len(clips)} clips")
+
+
+if __name__ == "__main__":
+    main()
