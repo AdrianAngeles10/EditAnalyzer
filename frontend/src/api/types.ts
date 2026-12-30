@@ -54,6 +54,18 @@ export type UploadProblem =
   /** Something on our side went wrong. The only problem where trying again can help. */
   | 'TEMPORARY';
 
+export type FindingType = 'CUT' | 'ONE_FRAMER' | 'FLASH' | 'SHAKE' | 'ZOOM' | 'SLIDE' | 'SPIN';
+
+/** Something that was recognized in a clip. */
+export interface Finding {
+  type: FindingType;
+  startMs: number;
+  endMs: number;
+}
+
+/** NONE means that nobody has looked yet. */
+export type AnalysisStatus = 'NONE' | 'WAITING' | 'DONE' | 'FAILED';
+
 export type UploadKind = 'CLIP' | 'CURVE_IMAGE';
 
 export interface Upload {
@@ -65,6 +77,8 @@ export interface Upload {
   createdAt: string;
   /** Only there once a clip is ready. */
   clip: (Clip & { previewUrl: string }) | null;
+  /** Whether the worker has looked for effects in the clip. */
+  analysis: AnalysisStatus;
   /** Only there once a picture is ready. */
   imageUrl: string | null;
 }
