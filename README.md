@@ -3,8 +3,8 @@
 Look up how a video editing effect is done, even when you don't know its name.
 
 In development. Browsing, search, the frame-by-frame player, accounts,
-saved effects, clip uploads, writing effects, the question board, reports and the
-admin page work, using placeholder effects.
+saved effects, clip uploads, writing effects, the question board, reports, the
+admin page and recognizing effects in uploaded clips work, using placeholder effects.
 
 ## Run it
 
@@ -60,7 +60,7 @@ The second one prints a new password and logs the person out everywhere.
 | `frontend/` | Website in React and TypeScript |
 | `docs/api.md` | API reference |
 | `storage/` | Access rules for the local clip storage |
-| `scripts/` | Generates the placeholder clips (needs FFmpeg) |
+| `scripts/` | Generates the placeholder clips and test edits (needs FFmpeg) |
 
 ## Checks
 
@@ -99,6 +99,24 @@ docker compose logs -f worker # shows what the worker is doing
 ```
 
 After changing code in `backend/`, run `docker compose up -d --build --wait` to update the worker.
+
+## Recognizing effects in clips
+
+After a clip is processed, the worker looks for cuts, one-framers, flashes, shakes, zooms, slides and
+spins. It measures how the picture changes and moves from frame to frame. It cannot tell which
+software or settings were used, and it does not recognize overlays, text or color effects.
+
+To measure how often it is right, make the test clips and score them on Linux with FFmpeg:
+
+```
+python3 scripts/make-test-edits.py
+cd backend
+node src/analysis/score.ts ../test-edits/check --details
+```
+
+The clips are drawn by the script in the style of popular edits. Use the `tune` clips for adjusting the
+detection and the `check` clips only for measuring it. To score real edits, make a folder with the
+clips and an `effects.json` in the same format.
 
 ## Search score
 
