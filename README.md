@@ -59,7 +59,7 @@ The second one prints a new password and logs the person out everywhere.
 | `backend/placeholder/` | Placeholder effects for development |
 | `frontend/` | Website in React and TypeScript |
 | `frontend/src/styles/` | Styles. Colors, letters and sizes are set in `tokens.css` |
-| `frontend/src/fonts/` | Pixelify Sans, Inter and JetBrains Mono, with their licenses (SIL Open Font License) |
+| `frontend/src/fonts/` | Inter and JetBrains Mono, with their licenses (SIL Open Font License) |
 | `docs/api.md` | API reference |
 | `storage/` | Access rules for the local clip storage |
 | `scripts/` | Generates the placeholder clips and test edits (needs FFmpeg) |
