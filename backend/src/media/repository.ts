@@ -1,5 +1,5 @@
 import type { Pool, PoolClient } from 'pg';
-import type { AnalysisStatus, Finding, Upload, UploadKind, UploadStatus } from '../../../frontend/src/api/types.ts';
+import type { AnalysisStatus, ClipAnalysis, Finding, TrackFrame, Upload, UploadKind, UploadStatus } from '../../../frontend/src/api/types.ts';
 import { HttpError } from '../errors.ts';
 import { addJob, inTransaction } from '../jobs/queue.ts';
 
@@ -139,7 +139,7 @@ export function createMediaRepository(pool: Pool, mediaBaseUrl: string) {
         return true;
       }),
 
-    async findings(ownerId: string, id: string): Promise<Finding[]> {
+    async analysis(ownerId: string, id: string): Promise<ClipAnalysis> {
       const { rows } = await pool.query<Finding>(
         `select f.type, f.start_ms as "startMs", f.end_ms as "endMs"
          from clip_findings f
@@ -148,7 +148,12 @@ export function createMediaRepository(pool: Pool, mediaBaseUrl: string) {
          order by f.start_ms, f.id`,
         [ownerId, id],
       );
-      return rows;
+      const tracks = await pool.query<{ frames: TrackFrame[] }>(
+        `select t.frames from clip_tracks t join media_assets m on m.id = t.media_id
+         where m.id = $2 and m.owner_id = $1 and m.status = 'READY'`,
+        [ownerId, id],
+      );
+      return { findings: rows, track: tracks.rows[0]?.frames ?? [] };
     },
 
     /** Looks for effects in a clip from before this existed, or again after a failure. */

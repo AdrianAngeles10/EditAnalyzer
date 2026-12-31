@@ -1,6 +1,7 @@
-import type { Finding, FindingType } from '../../../frontend/src/api/types.ts';
+import type { ClipAnalysis, FindingType } from '../../../frontend/src/api/types.ts';
 import type { Frames } from './frames.ts';
 import { createComparer, type Comparison, type Motion } from './motion.ts';
+import { followPicture } from './track.ts';
 
 export const FINDING_TYPES: FindingType[] = ['CUT', 'ONE_FRAMER', 'FLASH', 'SHAKE', 'ZOOM', 'SLIDE', 'SPIN'];
 
@@ -29,10 +30,10 @@ function brightness(image: Uint8Array) {
   return { mean, contrast: Math.sqrt(Math.max(0, squares / image.length - mean * mean)) };
 }
 
-export function detect(frames: Frames): Finding[] {
+export function analyze(frames: Frames): ClipAnalysis {
   const { fps, images } = frames;
   const count = images.length;
-  if (count < 2) return [];
+  if (count < 2) return { findings: [], track: images.map(() => [0, 0, 1, 0, 1]) };
   const compare = createComparer(frames);
   const steps: Comparison[] = [{ motion: null, alike: 1, colorChange: 0 }];
   for (let i = 1; i < count; i++) steps.push(compare(i - 1, i));
@@ -53,7 +54,7 @@ export function detect(frames: Frames): Finding[] {
     SLIDE: findRuns(motions, fps, ({ x, y }) => [x, y], { slowest: 0.2, total: 0.2, turns: false }),
     SPIN: findRuns(motions, fps, ({ angle }) => [angle, 0], { slowest: 0.25, total: 0.2, turns: false }),
   };
-  return FINDING_TYPES.flatMap((type) =>
+  const findings = FINDING_TYPES.flatMap((type) =>
     spans[type].map(({ start, end }) => ({
       type,
       // Rounded down like every stored frame time, see frameStartMs in the website.
@@ -61,6 +62,7 @@ export function detect(frames: Frames): Finding[] {
       endMs: Math.floor((end * 1000) / fps),
     })),
   ).sort((a, b) => a.startMs - b.startMs || FINDING_TYPES.indexOf(a.type) - FINDING_TYPES.indexOf(b.type));
+  return { findings, track: followPicture(steps, compare, { cuts, oneFramers, flashes }) };
 }
 
 /** A sudden jump in brightness that washes out the picture and then fades away. */

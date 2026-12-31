@@ -2,9 +2,9 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { z } from 'zod';
-import type { Finding, FindingType } from '../../../frontend/src/api/types.ts';
+import type { Finding, FindingType, TrackFrame } from '../../../frontend/src/api/types.ts';
 import { processClip } from '../media/process-clip.ts';
-import { detect, FINDING_TYPES } from './detect.ts';
+import { analyze, FINDING_TYPES } from './detect.ts';
 import { readFrames } from './frames.ts';
 
 // Measures how often the detection is right. Needs FFmpeg on Linux, like the worker.
@@ -22,6 +22,7 @@ const clips = z
   .array(
     z.object({
       file: z.string(),
+      motion: z.array(z.tuple([z.number(), z.number(), z.number(), z.number()])).optional(),
       effects: z.array(z.object({ type: z.string(), startMs: z.number(), endMs: z.number() })),
     }),
   )
@@ -34,13 +35,48 @@ function matches(found: Finding, real: { type: string; startMs: number; endMs: n
   return found.startMs < real.endMs + 40 && found.endMs > real.startMs - 40;
 }
 
+type Place = readonly [x: number, y: number, scale: number, angle: number];
+const errors = { position: [] as number[], scale: [] as number[], angle: [] as number[] };
+let unmeasured = 0;
+
+/** Compares the measured movement with the real one, in the frames where an effect moves the picture. */
+function checkTrack(real: Place[], track: TrackFrame[], effects: { type: string; startMs: number; endMs: number }[]) {
+  const frameMs = track.length > 300 ? 1000 / 60 : 1000 / 30;
+  const cuts = effects.filter(({ type }) => type === 'CUT').map(({ startMs }) => Math.round(startMs / frameMs));
+  const starts = [0, ...cuts, track.length];
+  for (let n = 0; n + 1 < starts.length; n++) {
+    // The track may rest at another frame than the real movement does, so compare from its rest.
+    const shot = Array.from({ length: starts[n + 1]! - starts[n]! }, (_, i) => starts[n]! + i);
+    const rest = shot.findLast((i) => track[i]?.[0] === 0 && track[i]?.[1] === 0 && track[i]?.[2] === 1 && track[i]?.[4]);
+    if (rest === undefined || !real[rest]) continue;
+    const [rx, ry, rs, ra] = real[rest];
+    for (const i of shot) {
+      const [x, y, scale, angle, measured] = track[i]!;
+      const now = real[i];
+      if (!now || (now[0] === rx && now[1] === ry && now[2] === rs && now[3] === ra)) continue;
+      if (!measured) {
+        unmeasured++;
+        continue;
+      }
+      const size = now[2] / rs;
+      const turn = now[3] - ra;
+      const tx = now[0] - size * (Math.cos(turn) * rx - Math.sin(turn) * ry);
+      const ty = now[1] - size * (Math.sin(turn) * rx + Math.cos(turn) * ry);
+      errors.position.push(Math.hypot(x - tx, y - ty) * 1080);
+      errors.scale.push(Math.abs(scale / size - 1) * 100);
+      errors.angle.push((Math.abs(angle - turn) * 180) / Math.PI);
+    }
+  }
+}
+
 const totals = new Map(FINDING_TYPES.map((type) => [type, { real: 0, found: 0, wrong: 0 }]));
 for (const clip of clips) {
   const work = await mkdtemp(join(tmpdir(), 'score-'));
   try {
     const { playbackFile, width, height, fpsNum, fpsDen } = await processClip(join(folder, clip.file), work);
     const frames = await readFrames({ file: playbackFile, width, height, fps: fpsNum / fpsDen }, work);
-    const extra = detect(frames);
+    const { findings: extra, track } = analyze(frames);
+    if (clip.motion) checkTrack(clip.motion, track, clip.effects);
     const missed = [];
     for (const real of clip.effects) {
       const total = totals.get(real.type as FindingType);
@@ -68,4 +104,14 @@ for (const clip of clips) {
 console.log(`${clips.length} clips`);
 for (const [type, { real, found, wrong }] of totals) {
   console.log(`${type.padEnd(11)} found ${found} of ${real}, and ${wrong} that are not there`);
+}
+
+if (errors.position.length) {
+  const part = (values: number[], share: number) => values.toSorted((a, b) => a - b)[Math.floor(values.length * share)]!;
+  const show = (values: number[], unit: string) =>
+    `half within ${part(values, 0.5).toFixed(1)}${unit}, 9 of 10 within ${part(values, 0.9).toFixed(1)}${unit}`;
+  console.log(`\nMovement in ${errors.position.length} moving frames (${unmeasured} more could not be measured)`);
+  console.log(`Position in a 1080 wide clip: ${show(errors.position, ' px')}`);
+  console.log(`Scale: ${show(errors.scale, '%')}`);
+  console.log(`Rotation: ${show(errors.angle, ' degrees')}`);
 }

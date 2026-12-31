@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { detect } from '../src/analysis/detect.ts';
+import { analyze } from '../src/analysis/detect.ts';
 import type { Frames } from '../src/analysis/frames.ts';
 
 const WIDTH = 144;
@@ -46,7 +46,7 @@ const three = picture(33);
 
 const times = <T>(count: number, make: (i: number) => T) => Array.from({ length: count }, (_, i) => make(i));
 
-function find(images: Uint8Array[]) {
+function look(images: Uint8Array[]) {
   const frames: Frames = {
     width: WIDTH,
     height: HEIGHT,
@@ -54,13 +54,15 @@ function find(images: Uint8Array[]) {
     images,
     colors: images.map(() => new Uint8Array(432)),
   };
-  return detect(frames);
+  return analyze(frames);
 }
+
+const find = (images: Uint8Array[]) => look(images).findings;
 
 const types = (images: Uint8Array[]) => find(images).map(({ type }) => type);
 const ms = (frame: number) => Math.floor((frame * 1000) / FPS);
 
-describe('detect', () => {
+describe('findings', () => {
   it('finds nothing in a still picture or a slightly unsteady one', () => {
     expect(find(times(30, () => one()))).toEqual([]);
     expect(find(times(60, (i) => one({ x: 1.5 * Math.sin(i / 9), y: Math.sin(i / 7) })))).toEqual([]);
@@ -120,5 +122,33 @@ describe('detect', () => {
   it('copes with clips of no or one frame', () => {
     expect(find([])).toEqual([]);
     expect(find([one()])).toEqual([]);
+  });
+});
+
+describe('the track', () => {
+  const still = [0, 0, 1, 0, 1];
+
+  it('has one resting entry for every frame when nothing moves', () => {
+    expect(look(times(8, () => one())).track).toEqual(times(8, () => still));
+  });
+
+  it('follows the picture and measures from where it rests', () => {
+    const moved = { x: 10, y: -6, scale: 1.2, angle: 0.1 };
+    const { track } = look([...times(4, () => one(moved)), ...times(16, () => one())]);
+    const [x, y, scale, angle, measured] = track[2]!;
+    expect(Math.abs(x - 10 / WIDTH)).toBeLessThan(0.006);
+    expect(Math.abs(y + 6 / WIDTH)).toBeLessThan(0.006);
+    expect(Math.abs(scale - 1.2)).toBeLessThan(0.01);
+    expect(Math.abs(angle - 0.1)).toBeLessThan(0.01);
+    expect(measured).toBe(1);
+    expect(track.at(-1)).toEqual(still);
+  });
+
+  it('starts over at a cut, and fills in frames that a one-framer hides', () => {
+    const images = [...times(10, () => one()), two(), ...times(10, () => one()), ...times(10, () => three())];
+    const { track } = look(images);
+    expect(track).toHaveLength(31);
+    expect(track[10]).toEqual([0, 0, 1, 0, 0]);
+    expect(track.filter((_, i) => i !== 10)).toEqual(times(30, () => still));
   });
 });

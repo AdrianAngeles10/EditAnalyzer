@@ -376,7 +376,12 @@ class Edit:
         if writer.wait() != 0:
             raise SystemExit(f"FFmpeg could not write {path}")
         self.labels.sort(key=lambda item: (item["startMs"], item["type"]))
-        return {"file": path.name, "effects": self.labels}
+        # Where the picture really is in each frame, as parts of the width, to check the measuring.
+        motion = [
+            [round(x / W, 5), round(y / W, 5), round(scale, 5), round(angle, 5)]
+            for x, y, scale, angle in map(self.where, range(self.count))
+        ]
+        return {"file": path.name, "effects": self.labels, "motion": motion}
 
 
 def spin(edit, start, length, turn):
@@ -562,7 +567,7 @@ def main():
         for style in STYLES:
             for n, seed in enumerate(seeds, 1):
                 clips.append(style(f"{style.__name__}-{n}", random.Random(f"{style.__name__} {seed}")).save(folder))
-        (folder / "effects.json").write_text(json.dumps(clips, indent=2) + "\n")
+        (folder / "effects.json").write_text(json.dumps(clips) + "\n")
         print(f"{folder}: {len(clips)} clips")
 
 

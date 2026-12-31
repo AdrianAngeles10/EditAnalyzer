@@ -99,10 +99,15 @@ These need a login and only ever touch the caller's own files. Anyone else's fil
 | `POST /media` | `kind`, `fileName`, `sizeBytes`, `rightsConfirmed: true` | A new upload and an `uploadUrl` |
 | `POST /media/{id}/complete` | | Queues the upload once the file has arrived |
 | `GET /media/{id}` | | One upload with its status |
-| `GET /media/{id}/findings` | | What was recognized in a clip, with `type`, `startMs` and `endMs` |
+| `GET /media/{id}/analysis` | | What was recognized in a clip: `findings` with `type`, `startMs` and `endMs`, and a `track` |
 | `POST /media/{id}/analyze` | | Looks for effects, if nobody has yet or it failed |
 | `POST /media/{id}/retry` | | Tries again after a `TEMPORARY` problem |
 | `DELETE /media/{id}` | | Deletes the upload and its files, unless an effect or question uses it |
+
+The `track` has one `[x, y, scale, angle, measured]` for each frame: where the picture is compared to
+where its shot rests. `x` and `y` are parts of the picture's width from its middle, with `y` pointing
+down. `angle` is in radians, clockwise. `measured` is 0 where the value was filled in from the frames
+around it, such as under a flash.
 
 To upload, `PUT` the file to `uploadUrl` within ten minutes. The link only accepts a file of exactly
 `sizeBytes`. A `CLIP` may be MP4, MOV or WebM, up to 15 seconds and 50 MB. A

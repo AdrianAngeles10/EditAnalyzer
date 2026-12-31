@@ -63,6 +63,19 @@ export interface Finding {
   endMs: number;
 }
 
+/**
+ * Where the picture is in one frame, compared to where its shot rests: x and y as parts of the
+ * picture's width, size (1 is unchanged), turn in radians, and 1 if this was measured or 0 if it was
+ * filled in from the frames around it.
+ */
+export type TrackFrame = [x: number, y: number, scale: number, angle: number, measured: 0 | 1];
+
+/** Everything that was recognized in a clip, with one track entry for each frame. */
+export interface ClipAnalysis {
+  findings: Finding[];
+  track: TrackFrame[];
+}
+
 /** NONE means that nobody has looked yet. */
 export type AnalysisStatus = 'NONE' | 'WAITING' | 'DONE' | 'FAILED';
 

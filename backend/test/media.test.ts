@@ -166,9 +166,13 @@ describe('managing clips', () => {
          duration_ms = 1000, fps_num = 30, fps_den = 1, width = 1, height = 1, analysis_status = 'DONE'`,
     );
     await pool.query(`insert into clip_findings (media_id, type, start_ms, end_ms) values ($1, 'SHAKE', 100, 400)`, [id]);
-    const { body } = await sam.get(`/api/media/${id}/findings`).expect(200);
-    expect(body.items).toEqual([{ type: 'SHAKE', startMs: 100, endMs: 400 }]);
-    await kim.get(`/api/media/${id}/findings`).expect(404);
+    await pool.query(`insert into clip_tracks (media_id, frames) values ($1, '[[0.1, 0, 1, 0, 1]]')`, [id]);
+    const { body } = await sam.get(`/api/media/${id}/analysis`).expect(200);
+    expect(body).toEqual({
+      findings: [{ type: 'SHAKE', startMs: 100, endMs: 400 }],
+      track: [[0.1, 0, 1, 0, 1]],
+    });
+    await kim.get(`/api/media/${id}/analysis`).expect(404);
     await kim.post(`/api/media/${id}/analyze`).expect(404);
     await sam.post(`/api/media/${id}/analyze`).expect(409);
 

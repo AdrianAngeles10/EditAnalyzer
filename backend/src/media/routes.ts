@@ -94,11 +94,11 @@ export function mediaRoutes(media: MediaRepository, storage: UploadStorage, uplo
     response.json((await find(ownerId, id)).upload);
   });
 
-  router.get('/:id/findings', async (request, response) => {
+  router.get('/:id/analysis', async (request, response) => {
     const { id: ownerId } = currentUser(response);
     const id = idOf(request);
     await find(ownerId, id);
-    response.json({ items: await media.findings(ownerId, id) });
+    response.json(await media.analysis(ownerId, id));
   });
 
   router.post('/:id/analyze', async (request, response) => {
