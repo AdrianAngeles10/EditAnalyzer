@@ -2,9 +2,36 @@
 
 .upload-panel > .panel-body {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: 1rem 2rem;
+}
+
+.how-it-works {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem 1.5rem;
+  margin-top: 1rem;
+  color: var(--ink-soft);
+  list-style: none;
+  counter-reset: way;
+}
+
+.how-it-works li {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  counter-increment: way;
+}
+
+.how-it-works li::before {
+  content: counter(way);
+  width: 1.6rem;
+  border: 1px solid var(--edge);
+  border-radius: 4px;
+  color: var(--ink);
+  font: 0.8rem/1.5rem var(--mono);
+  text-align: center;
 }
 
 .upload-panel .button-link {
@@ -16,8 +43,13 @@
   max-width: none;
 }
 
-.upload-panel:has(.upload-form) h2 {
-  align-self: start;
+.upload-panel > .panel-body:has(.upload-form) {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  align-items: start;
+}
+
+.upload-panel > .panel-body:has(.upload-form) .how-it-works {
+  flex-direction: column;
 }
 
 .upload-form {
@@ -329,8 +361,13 @@ h1 + .upload-form {
 }
 
 @media (max-width: 56rem) {
-  .upload-panel > .panel-body {
+  .upload-panel > .panel-body,
+  .upload-panel > .panel-body:has(.upload-form) {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .upload-panel .button-link {
+    justify-self: start;
   }
 }
 

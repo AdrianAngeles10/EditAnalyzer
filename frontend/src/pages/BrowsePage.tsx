@@ -62,7 +62,14 @@ export function BrowsePage() {
       </Panel>
 
       <Panel id="upload" className="upload-panel" path={[{ label: 'upload' }]}>
-        <h2>Upload an edit</h2>
+        <div>
+          <h2>Upload an edit</h2>
+          <ol className="how-it-works">
+            <li>Upload</li>
+            <li>Watch the boxes</li>
+            <li>Copy the keyframes</li>
+          </ol>
+        </div>
         {user && <UploadForm onUploaded={({ id }) => change('clip', id)} />}
         {user === null && (
           <Link className="button-link" to={loginPath('/')}>
