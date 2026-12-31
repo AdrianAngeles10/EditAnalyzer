@@ -4,11 +4,13 @@ import { ApiError, deleteUpload, fetchClips, retryUpload } from '../api/client';
 import type { Upload } from '../api/types';
 import { ClipResult } from '../components/ClipResult';
 import { EffectPreview } from '../components/EffectPreview';
-import { Message } from '../components/Message';
+import { LoadFailed } from '../components/LoadFailed';
+import { Panel } from '../components/Panel';
 import { UploadForm } from '../components/UploadForm';
 import { loginPath } from '../lib/navigation';
 import { CLIPS_KEY, inProgress, problemText, STATUS_LABELS } from '../lib/uploads';
 import { useUser } from '../lib/user';
+import { errorText } from '../lib/errors';
 
 export function MyClipsPage() {
   const user = useUser();
@@ -27,19 +29,13 @@ export function MyClipsPage() {
   if (loggedOut) return <Navigate to={loginPath('/my-clips')} replace />;
 
   return (
-    <>
+    <Panel path={[{ label: 'my-clips' }]} note={clips.data && clips.data.length > 0 && `${clips.data.length} uploaded`}>
       <title>My clips | EditorAnalyzer</title>
       <h1>My clips</h1>
       <UploadForm onUploaded={({ id }) => open(id)} />
 
       {clips.isPending && <p role="status">Loading your clips</p>}
-      {clips.isError && !clips.data && (
-        <Message title="Your clips did not load">
-          <button type="button" onClick={() => clips.refetch()}>
-            Try again
-          </button>
-        </Message>
-      )}
+      {clips.isError && !clips.data && <LoadFailed what="Your clips" onRetry={() => void clips.refetch()} />}
       {clips.data?.length === 0 && <p>You have not uploaded any clips. Only you can see the clips on this page.</p>}
       {clips.data && clips.data.length > 0 && (
         <ul className="clip-list">
@@ -53,7 +49,7 @@ export function MyClipsPage() {
           ))}
         </ul>
       )}
-    </>
+    </Panel>
   );
 }
 
@@ -92,13 +88,18 @@ function ClipRow({ clip, opened, onToggle }: RowProps) {
         {clip.problem && <p className="field-error">{problemText(clip.problem)}</p>}
         {error && (
           <p className="field-error" role="alert">
-            {error instanceof ApiError ? error.message : 'That did not work. Try again.'}
+            {errorText(error)}
           </p>
         )}
       </div>
       <div className="clip-actions">
         {clip.problem === 'TEMPORARY' && (
-          <button type="button" aria-label={`Try again: ${clip.fileName}`} disabled={busy} onClick={() => retry.mutate()}>
+          <button
+            type="button"
+            aria-label={`Try again: ${clip.fileName}`}
+            disabled={busy}
+            onClick={() => retry.mutate()}
+          >
             Try again
           </button>
         )}

@@ -1,11 +1,24 @@
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useState,
+  type CSSProperties,
+  type KeyboardEvent,
+  type ReactNode,
+  useImperativeHandle,
+  type Ref,
+} from 'react';
 import type { Clip, Step } from '../api/types';
-import { clampFrame, formatTime, frameAt, frameCount, frameOfMs, seekTime, stepFrames } from '../lib/frames';
+import { formatTime, frameOfMs, stepFrames } from '../lib/frames';
+import { usePlayback, type LoopMode } from '../lib/use-playback';
 import { Timeline } from './Timeline';
 
 const SPEEDS = [0.1, 0.25, 0.5, 1];
 
-type LoopMode = 'off' | 'clip' | 'step';
+/** All that others may do with the player. */
+export interface PlayerControls {
+  show: (ms: number) => void;
+}
 
 interface Props {
   title: string;
@@ -21,8 +34,8 @@ interface Props {
   markMs?: number;
   /** What kind of effect each step is, in the same order, to color it. */
   tags?: string[];
-  /** Shows this moment. A new object jumps there again. */
-  jump?: { ms: number } | null;
+  /** Lets another part of the page move the player, for example a list of effects. */
+  controls?: Ref<PlayerControls>;
   /** Something to show next to the video that follows its frames. */
   beside?: (frame: number) => ReactNode;
 }
@@ -39,72 +52,27 @@ export function EffectPlayer({
   onFrameChange,
   markMs,
   tags,
-  jump,
+  controls,
   beside,
 }: Props) {
-  const video = useRef<HTMLVideoElement>(null);
-  // The frame we last asked for. Seeking takes a moment, so fast key presses count from here.
-  const [firstFrame] = useState(() => (markMs === undefined ? 0 : frameOfMs(clip, markMs)));
-  const target = useRef(firstFrame);
-  const [frame, setFrame] = useState(firstFrame);
-  const [playing, setPlaying] = useState(false);
-  const [speed, setSpeed] = useState(1);
-  const [loop, setLoop] = useState<LoopMode>('clip');
-  const [failed, setFailed] = useState(false);
-
   const selectedStep = steps.find((step) => step.position === selected);
-  const lastFrame = frameCount(clip) - 1;
-
-  const showFrame = useCallback(
-    (next: number) => {
-      const wanted = clampFrame(clip, next);
-      target.current = wanted;
-      setFrame(wanted);
-      if (video.current) video.current.currentTime = seekTime(clip, wanted);
-    },
-    [clip],
-  );
-
-  const goTo = useCallback(
-    (next: number) => {
-      video.current?.pause();
-      showFrame(next);
-    },
-    [showFrame],
-  );
-
-  const [lastJump, setLastJump] = useState(jump);
-  if (jump && jump !== lastJump) {
-    setLastJump(jump);
-    setFrame(frameOfMs(clip, jump.ms));
-  }
-  useEffect(() => {
-    if (!jump || !video.current) return;
-    target.current = frameOfMs(clip, jump.ms);
-    video.current.currentTime = seekTime(clip, target.current);
-  }, [jump, clip]);
-
-  // Follow the video while it plays, and jump back when a looped step ends.
-  useEffect(() => {
-    if (!playing) return;
-    let request = 0;
-    const follow = () => {
-      const element = video.current;
-      if (element && !element.seeking) {
-        const current = frameAt(clip, element.currentTime);
-        const range = loop === 'step' && selectedStep ? stepFrames(clip, selectedStep) : null;
-        if (range && (current > range.last || current < range.first)) {
-          showFrame(range.first);
-        } else {
-          target.current = current;
-          setFrame(current);
-        }
-      }
-      request = requestAnimationFrame(follow);
-    };
-    request = requestAnimationFrame(follow);
-    return () => cancelAnimationFrame(request);
-  }, [playing, loop, selectedStep, clip, showFrame]);
+  const [failed, setFailed] = useState(false);
+  const {
+    video,
+    frame,
+    lastFrame,
+    playing,
+    speed,
+    loop,
+    setLoop,
+    changeSpeed,
+    togglePlay,
+    showFrame,
+    goTo,
+    move,
+    videoEvents,
+  } = usePlayback({ clip, selectedStep, startMs: markMs });
+  useImperativeHandle(controls, () => ({ show: (ms) => showFrame(frameOfMs(clip, ms)) }), [clip, showFrame]);
 
   const activeStep =
     steps.find((step) => {
@@ -114,23 +82,6 @@ export function EffectPlayer({
 
   useEffect(() => onActiveStepChange?.(activeStep), [activeStep, onActiveStepChange]);
   useEffect(() => onFrameChange?.(frame), [frame, onFrameChange]);
-
-  const togglePlay = () => {
-    const element = video.current;
-    if (!element) return;
-    if (!element.paused) {
-      goTo(frameAt(clip, element.currentTime));
-      return;
-    }
-    if (target.current >= lastFrame) showFrame(0);
-    // Browsers reject play() when it is interrupted by a pause. That is not an error for us.
-    element.play().catch(() => undefined);
-  };
-
-  const changeSpeed = (next: number) => {
-    setSpeed(next);
-    if (video.current) video.current.playbackRate = next;
-  };
 
   const selectStep = useCallback(
     (step: Step) => {
@@ -143,8 +94,8 @@ export function EffectPlayer({
   const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
     if (event.ctrlKey || event.metaKey || event.altKey) return;
     const tag = (event.target as HTMLElement).tagName;
-    if (event.key === 'ArrowLeft') goTo(target.current - 1);
-    else if (event.key === 'ArrowRight') goTo(target.current + 1);
+    if (event.key === 'ArrowLeft') move(-1);
+    else if (event.key === 'ArrowRight') move(1);
     else if (event.key === ' ' && tag !== 'BUTTON') togglePlay();
     else return;
     event.preventDefault();
@@ -168,14 +119,7 @@ export function EffectPlayer({
             playsInline
             preload="auto"
             loop={loop === 'clip'}
-            onClick={togglePlay}
-            onPlay={() => setPlaying(true)}
-            onPause={() => setPlaying(false)}
-            onLoadedMetadata={(event) => {
-              event.currentTarget.playbackRate = speed;
-              // Replaces the poster with the real frame, so the picture matches the frame number.
-              showFrame(target.current);
-            }}
+            {...videoEvents}
             onError={() => setFailed(true)}
           />
           {failed && (
@@ -200,13 +144,13 @@ export function EffectPlayer({
 
       <div className="transport">
         <div className="transport-group">
-          <button type="button" onClick={() => goTo(target.current - 1)} disabled={frame === 0}>
+          <button type="button" onClick={() => move(-1)} disabled={frame === 0}>
             Back 1 frame
           </button>
           <button type="button" className="play" onClick={togglePlay}>
             {playing ? 'Pause' : 'Play'}
           </button>
-          <button type="button" onClick={() => goTo(target.current + 1)} disabled={frame === lastFrame}>
+          <button type="button" onClick={() => move(1)} disabled={frame === lastFrame}>
             Forward 1 frame
           </button>
         </div>

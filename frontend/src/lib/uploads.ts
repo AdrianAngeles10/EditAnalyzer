@@ -1,5 +1,6 @@
 import type { Upload, UploadKind, UploadProblem, UploadStatus } from '../api/types';
 
+export const MAX_SECONDS = 60;
 export const MAX_MB: Record<UploadKind, number> = { CLIP: 200, CURVE_IMAGE: 5 };
 
 export const STATUS_LABELS: Record<UploadStatus, string> = {

@@ -1,0 +1,401 @@
+/* The front page */
+
+.hero .panel-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(16rem, 1fr);
+  align-items: center;
+  gap: 1rem 2.5rem;
+  padding-block: 0;
+}
+
+.hero-words {
+  display: grid;
+  gap: 1rem;
+  padding-block: clamp(1.75rem, 4vw, 3.5rem);
+}
+
+.hero h1 {
+  font-size: clamp(2.4rem, 1.6rem + 3.4vw, 4.4rem);
+}
+
+.lead {
+  max-width: 46ch;
+  color: var(--ink-soft);
+  font-size: 1.1rem;
+}
+
+.moving-card {
+  position: relative;
+  align-self: stretch;
+  min-height: 19rem;
+  overflow: hidden;
+}
+
+.moving-card svg {
+  position: absolute;
+  inset: 0 0 1.5rem;
+  width: 100%;
+  height: calc(100% - 1.5rem);
+  overflow: visible;
+  stroke-linejoin: round;
+}
+
+.card-back {
+  fill: #7fa9bd;
+  stroke: #f3f6f7;
+  stroke-width: 7;
+}
+
+.card-grid {
+  fill: none;
+  stroke: #f3f6f7;
+  stroke-opacity: 0.45;
+  stroke-width: 3;
+}
+
+.card-middle {
+  fill: #f3f6f7;
+}
+
+.card-corner {
+  fill: #2c4350;
+}
+
+.moving-card p {
+  position: absolute;
+  right: 0;
+  bottom: 0.9rem;
+  white-space: pre;
+}
+
+.search {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.5rem;
+  max-width: 46rem;
+}
+
+.search label {
+  grid-column: 1 / -1;
+}
+
+.search input {
+  min-height: 3.25rem;
+  padding: 0 1rem;
+  border: 1px solid var(--edge);
+  border-radius: var(--corner);
+  background: var(--field);
+  color: var(--ink);
+  font-size: 1.1rem;
+  text-overflow: ellipsis;
+}
+
+.search input::placeholder {
+  color: #90909a;
+  opacity: 1;
+}
+
+.search button {
+  padding-inline: 1.5rem;
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--on-light);
+  font-weight: 600;
+}
+
+/* Finding effects */
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.25rem;
+  margin-block: 1.1rem 1.6rem;
+}
+
+.type-filter,
+.software-choice,
+.question-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.type-filter button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  border-color: var(--line);
+  border-radius: 99px;
+  color: var(--ink-soft);
+}
+
+.type-filter button:hover:not(:disabled) {
+  color: var(--ink);
+}
+
+/* The color of a kind, the same as on the timeline and the cards. */
+.type-filter button[data-type]::before,
+.type-filter button[data-finding]::before {
+  content: '';
+  width: 0.65rem;
+  height: 0.65rem;
+  border-radius: 50%;
+  background: var(--label);
+}
+
+.type-filter button[aria-pressed='true'],
+.type-filter button[aria-pressed='true']:hover {
+  border-color: var(--label, var(--ink));
+  background: var(--label, var(--ink));
+  color: var(--on-light);
+}
+
+.type-filter button[aria-pressed='true']::before {
+  background: var(--on-light);
+}
+
+.type-filter .count {
+  font: 0.82rem var(--mono);
+  opacity: 0.8;
+}
+
+.result-count {
+  margin-bottom: 1.25rem;
+  overflow-wrap: anywhere;
+}
+
+.effect-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(13rem, 44%), 1fr));
+  gap: 1rem;
+  list-style: none;
+}
+
+.effect-grid > li {
+  display: grid;
+  align-content: start;
+}
+
+.effect-grid a {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-content: start;
+  align-items: baseline;
+  gap: 0.15rem 0.5rem;
+  height: 100%;
+  padding-bottom: 0.8rem;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--corner);
+  text-decoration: none;
+}
+
+.effect-grid a:hover {
+  border-color: var(--edge);
+}
+
+.effect-grid a > :not(video) {
+  margin-inline: 0.8rem;
+}
+
+.effect-grid a > .placeholder-tag {
+  margin-left: 0;
+}
+
+.effect-grid video {
+  grid-column: 1 / -1;
+  width: 100%;
+  aspect-ratio: 4 / 5;
+  object-fit: cover;
+  border-bottom: 3px solid var(--label);
+  background: var(--well);
+}
+
+.effect-name {
+  grid-column: 1 / -1;
+  margin-top: 0.5rem;
+  font-weight: 600;
+}
+
+.effect-software {
+  grid-column: 1 / -1;
+  color: var(--ink-soft);
+  font-size: 0.9rem;
+}
+
+.placeholder-tag,
+.placeholder-note {
+  border: 1px dashed var(--edge);
+  border-radius: 4px;
+  color: var(--ink-soft);
+  font-size: 0.85rem;
+}
+
+.placeholder-tag {
+  padding: 0 0.4rem;
+}
+
+.placeholder-note {
+  padding: 0.5rem 0.75rem;
+}
+
+.pages {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-top: 2rem;
+}
+
+.saved-grid {
+  margin-top: 1.5rem;
+}
+
+.saved-actions,
+.save-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+}
+
+.saved-actions {
+  margin-top: 0.6rem;
+}
+
+.undo {
+  margin-top: 1rem;
+  padding: 0.6rem 0.9rem;
+  border: 1px solid var(--edge);
+  border-radius: var(--corner);
+  background: var(--raised);
+}
+
+/* One effect, or a question about one */
+
+.effect {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(18rem, 1fr);
+  grid-template-areas: 'player header' 'player breakdown';
+  grid-template-rows: auto 1fr;
+  gap: 1.75rem clamp(1.5rem, 3vw, 3rem);
+}
+
+.effect-header {
+  grid-area: header;
+  display: grid;
+  justify-items: start;
+  gap: 0.75rem;
+}
+
+.effect-header .effect-type {
+  padding: 0.05rem 0.6rem;
+  border-radius: 4px;
+  background: var(--label);
+  color: var(--on-light);
+  font-weight: 500;
+}
+
+.effect-summary {
+  max-width: 60ch;
+  font-size: 1.1rem;
+}
+
+.breakdown {
+  grid-area: breakdown;
+  display: grid;
+  align-content: start;
+  gap: 1rem;
+}
+
+.steps {
+  display: grid;
+  list-style: none;
+  counter-reset: step;
+}
+
+.steps li {
+  position: relative;
+  display: grid;
+  gap: 0.3rem;
+  padding: 0.9rem 0.75rem 0.9rem 3.1rem;
+  border-top: 1px solid var(--line);
+  counter-increment: step;
+}
+
+.steps h2 {
+  font: 600 1.05rem/1.35 var(--body);
+}
+
+.steps li::before {
+  content: counter(step);
+  position: absolute;
+  top: 0.8rem;
+  left: 0.6rem;
+  min-width: 1.75rem;
+  border: 1px solid var(--label);
+  border-radius: 4px;
+  font: 600 0.9rem/1.6rem var(--mono);
+  text-align: center;
+}
+
+.steps li[aria-current] {
+  background: var(--raised);
+}
+
+.steps li[aria-current]::before {
+  background: var(--label);
+  color: var(--on-light);
+}
+
+.step-time {
+  color: var(--ink-soft);
+  font: 0.85rem var(--mono);
+}
+
+.steps dl {
+  display: grid;
+  gap: 0.15rem;
+}
+
+.steps dl div {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.steps dt {
+  color: var(--ink-soft);
+}
+
+.steps dd {
+  font-family: var(--mono);
+  font-size: 0.9rem;
+}
+
+figure img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+figcaption {
+  margin-top: 0.35rem;
+  color: var(--ink-soft);
+  font-size: 0.9rem;
+}
+
+@media (max-width: 56rem) {
+  .hero .panel-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .hero-words {
+    padding-bottom: 0;
+  }
+
+  .effect {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'header' 'player' 'breakdown';
+    grid-template-rows: none;
+  }
+}

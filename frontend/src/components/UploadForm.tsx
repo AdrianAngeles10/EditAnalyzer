@@ -1,87 +1,90 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { uploadFile } from '../api/client';
+import { useId, useRef, useState, type DragEvent, type FormEvent } from 'react';
 import type { Upload } from '../api/types';
-import { CLIPS_KEY, MAX_MB, tooBig } from '../lib/uploads';
+import { formatTime } from '../lib/frames';
+import { MAX_MB, MAX_SECONDS } from '../lib/uploads';
+import { useClipUpload } from '../lib/use-clip-upload';
 
 interface Props {
   onUploaded: (upload: Upload) => void;
 }
 
 export function UploadForm({ onUploaded }: Props) {
-  const client = useQueryClient();
+  const id = useId();
   const form = useRef<HTMLFormElement>(null);
   const input = useRef<HTMLInputElement>(null);
-  const cancel = useRef<AbortController>(null);
-  const [progress, setProgress] = useState(0);
-
-  const upload = useMutation({
-    mutationFn: (file: File) => {
-      setProgress(0);
-      cancel.current = new AbortController();
-      return uploadFile('CLIP', file, cancel.current.signal, setProgress);
-    },
-    onSuccess: (uploaded) => {
-      form.current?.reset();
-      onUploaded(uploaded);
-      return client.invalidateQueries({ queryKey: CLIPS_KEY });
-    },
+  const [over, setOver] = useState(false);
+  const { clip, choose, problem, canSend, sending, progress, send, cancel } = useClipUpload((upload) => {
+    form.current?.reset();
+    onUploaded(upload);
   });
 
-  useEffect(() => () => cancel.current?.abort(), []);
-
-  const [sizeProblem, setSizeProblem] = useState<string | null>(null);
-  const onSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const drop = (event: DragEvent) => {
     event.preventDefault();
-    const file = input.current?.files?.[0];
-    if (!file) return;
-    const problem = tooBig('CLIP', file);
-    setSizeProblem(problem);
-    if (problem) upload.reset();
-    else upload.mutate(file);
+    setOver(false);
+    const [file] = event.dataTransfer.files;
+    if (!file || sending) return;
+    if (input.current) input.current.files = event.dataTransfer.files;
+    choose(file);
+  };
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    send();
   };
 
-  const canceled = upload.error?.name === 'AbortError';
-  const error = sizeProblem
-    ? sizeProblem
-    : canceled || !upload.error
-      ? null
-      : upload.error instanceof TypeError
-        ? 'The server could not be reached. Try again.'
-        : upload.error.message;
-
   return (
-    <form ref={form} className="upload-form" onSubmit={onSubmit}>
-      <label htmlFor="clip">Upload a clip of up to 60 seconds and {MAX_MB.CLIP} MB. The sound is removed.</label>
-      <input
-        ref={input}
-        id="clip"
-        name="clip"
-        type="file"
-        accept="video/mp4,video/quicktime,video/webm"
-        required
-        disabled={upload.isPending}
-      />
+    <form ref={form} className="upload-form" onSubmit={submit}>
+      <div
+        className="drop-zone"
+        data-over={over || undefined}
+        data-problem={problem ? true : undefined}
+        onDragOver={(event) => {
+          event.preventDefault();
+          setOver(true);
+        }}
+        onDragLeave={() => setOver(false)}
+        onDrop={drop}
+      >
+        <label htmlFor={`${id}-clip`}>
+          {clip ? 'Upload a clip: drop another one here to swap it' : 'Upload a clip: drop it here or choose a file'}
+        </label>
+        <input
+          ref={input}
+          id={`${id}-clip`}
+          name="clip"
+          type="file"
+          accept="video/mp4,video/quicktime,video/webm"
+          required
+          disabled={sending}
+          aria-describedby={`${id}-limits`}
+          onChange={(event) => choose(event.target.files?.[0] ?? null)}
+        />
+        <p id={`${id}-limits`} className="meta">
+          {clip
+            ? `${clip.name}, ${(clip.bytes / 1024 / 1024).toFixed(1)} MB${clip.seconds === null ? '' : `, ${formatTime(clip.seconds * 1000)}`}`
+            : `MP4, MOV or WebM. Up to ${MAX_SECONDS} seconds and ${MAX_MB.CLIP} MB. The sound is removed.`}
+        </p>
+      </div>
+      {problem && (
+        <p className="form-error" role="alert">
+          {problem}
+        </p>
+      )}
       <label className="check-label">
-        <input type="checkbox" name="rights" required disabled={upload.isPending} />
+        <input type="checkbox" name="rights" required disabled={sending} />
         <span>I made this clip or have permission to share it.</span>
       </label>
-      {upload.isPending ? (
-        <>
+      {sending ? (
+        <div className="sending">
           <progress value={progress} aria-label="Upload progress" />
-          <button type="button" onClick={() => cancel.current?.abort()}>
+          <span className="meta">{Math.round(progress * 100)}%</span>
+          <button type="button" onClick={cancel}>
             Cancel upload
           </button>
-        </>
+        </div>
       ) : (
-        <button type="submit" className="primary">
+        <button type="submit" className="primary" disabled={clip !== null && !canSend}>
           Upload clip
         </button>
-      )}
-      {error && (
-        <p className="form-error" role="alert">
-          {error}
-        </p>
       )}
     </form>
   );

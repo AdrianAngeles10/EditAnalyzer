@@ -8,6 +8,7 @@ import { FormField } from '../components/FormField';
 import { Message } from '../components/Message';
 import { RemoveForm } from '../components/RemoveForm';
 import { RequireUser } from '../components/RequireUser';
+import { errorText } from '../lib/errors';
 
 const BACK = '/admin?view=review';
 
@@ -63,7 +64,7 @@ function Review({ id, review, onReload }: { id: string; review: ReviewedEffect; 
       <section className="review-bar" aria-label="Decision">
         {decide.error && (
           <p className="form-error" role="alert">
-            {decide.error instanceof ApiError ? decide.error.message : 'The server could not be reached. Try again.'}{' '}
+            {errorText(decide.error)}{' '}
             {outdated && (
               <button
                 type="button"

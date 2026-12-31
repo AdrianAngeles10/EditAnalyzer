@@ -8,7 +8,9 @@ import { EffectPlayer } from '../components/EffectPlayer';
 import { FormField } from '../components/FormField';
 import { Message } from '../components/Message';
 import { RequireUser } from '../components/RequireUser';
+import { Panel } from '../components/Panel';
 import { formatTime, frameStartMs } from '../lib/frames';
+import { errorText } from '../lib/errors';
 
 /** Asks a new question, or edits one. */
 export function AskPage() {
@@ -78,81 +80,91 @@ function AskForm({ question }: { question: QuestionDetail | null }) {
   };
 
   return (
-    <div className="effect-editor">
-      <title>{`${question ? 'Edit question' : 'Ask about a clip'} | EditorAnalyzer`}</title>
-      <div className="editor-player">
-        {clip ? (
-          <>
-            <EffectPlayer
-              key={clipId}
-              title="Your clip"
-              clip={clip}
-              markMs={momentMs ?? undefined}
-              onFrameChange={onFrameChange}
-            />
-            <div className="moment">
-              <button
-                type="button"
-                onClick={() => {
-                  setMomentMs(frameStartMs(clip, frame.current));
-                  setMomentMissing(false);
-                }}
-              >
-                Mark this frame
-              </button>
-              <p role="status">
-                {momentMs === null ? 'Stop on the exact moment you are asking about.' : `Marked at ${formatTime(momentMs)}.`}
-              </p>
+    <Panel path={[{ label: 'questions', to: '/questions' }, { label: question ? 'edit' : 'new' }]}>
+      <div className="effect-editor">
+        <title>{`${question ? 'Edit question' : 'Ask about a clip'} | EditorAnalyzer`}</title>
+        <div className="editor-player">
+          {clip ? (
+            <>
+              <EffectPlayer
+                key={clipId}
+                title="Your clip"
+                clip={clip}
+                markMs={momentMs ?? undefined}
+                onFrameChange={onFrameChange}
+              />
+              <div className="moment">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMomentMs(frameStartMs(clip, frame.current));
+                    setMomentMissing(false);
+                  }}
+                >
+                  Mark this frame
+                </button>
+                <p role="status">
+                  {momentMs === null
+                    ? 'Stop on the exact moment you are asking about.'
+                    : `Marked at ${formatTime(momentMs)}.`}
+                </p>
+              </div>
+            </>
+          ) : (
+            <div className="no-clip">
+              <p>Choose a clip to see it here and mark the moment.</p>
             </div>
-          </>
-        ) : (
-          <div className="no-clip">
-            <p>Choose a clip to see it here and mark the moment.</p>
-          </div>
-        )}
-      </div>
-
-      <form className="editor-form" onSubmit={onSubmit}>
-        <h1>{question ? 'Edit question' : 'Ask about a clip'}</h1>
-        <ClipField clips={clips} value={clipId} error={errorFor('clipId')} required onChange={chooseClip} />
-        <FormField label="Your question" hint="Say what happens on screen." error={errorFor('title')}>
-          {(control) => (
-            <input
-              {...control}
-              value={title}
-              maxLength={150}
-              required
-              placeholder="How does the picture turn into blocks here?"
-              onChange={(event) => setTitle(event.target.value)}
-            />
           )}
-        </FormField>
-        <FormField
-          label="Details (optional)"
-          hint="Which software do you use? What have you tried?"
-          error={errorFor('body')}
-        >
-          {(control) => (
-            <textarea {...control} value={body} rows={5} maxLength={2000} onChange={(event) => setBody(event.target.value)} />
-          )}
-        </FormField>
-        {(momentMissing || errorFor('momentMs')) && (
-          <p className="form-error" role="alert">
-            {errorFor('momentMs') ?? 'Mark the moment in the clip first.'}
-          </p>
-        )}
-        {error && fields.length === 0 && (
-          <p className="form-error" role="alert">
-            {error instanceof ApiError ? error.message : 'The server could not be reached. Try again.'}
-          </p>
-        )}
-        <div className="row-actions">
-          <button type="submit" className="primary" disabled={save.isPending}>
-            {question ? 'Save changes' : 'Post question'}
-          </button>
-          {question && <Link to={`/questions/${question.id}`}>Cancel</Link>}
         </div>
-      </form>
-    </div>
+
+        <form className="editor-form" onSubmit={onSubmit}>
+          <h1>{question ? 'Edit question' : 'Ask about a clip'}</h1>
+          <ClipField clips={clips} value={clipId} error={errorFor('clipId')} required onChange={chooseClip} />
+          <FormField label="Your question" hint="Say what happens on screen." error={errorFor('title')}>
+            {(control) => (
+              <input
+                {...control}
+                value={title}
+                maxLength={150}
+                required
+                placeholder="How does the picture turn into blocks here?"
+                onChange={(event) => setTitle(event.target.value)}
+              />
+            )}
+          </FormField>
+          <FormField
+            label="Details (optional)"
+            hint="Which software do you use? What have you tried?"
+            error={errorFor('body')}
+          >
+            {(control) => (
+              <textarea
+                {...control}
+                value={body}
+                rows={5}
+                maxLength={2000}
+                onChange={(event) => setBody(event.target.value)}
+              />
+            )}
+          </FormField>
+          {(momentMissing || errorFor('momentMs')) && (
+            <p className="form-error" role="alert">
+              {errorFor('momentMs') ?? 'Mark the moment in the clip first.'}
+            </p>
+          )}
+          {error && fields.length === 0 && (
+            <p className="form-error" role="alert">
+              {errorText(error)}
+            </p>
+          )}
+          <div className="row-actions">
+            <button type="submit" className="primary" disabled={save.isPending}>
+              {question ? 'Save changes' : 'Post question'}
+            </button>
+            {question && <Link to={`/questions/${question.id}`}>Cancel</Link>}
+          </div>
+        </form>
+      </div>
+    </Panel>
   );
 }

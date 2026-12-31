@@ -1,7 +1,15 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useBlocker, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
-import { ApiError, fetchOwnEffect, fetchQuestion, fetchSoftware, saveEffect, submitEffect, type FieldError } from '../api/client';
+import {
+  ApiError,
+  fetchOwnEffect,
+  fetchQuestion,
+  fetchSoftware,
+  saveEffect,
+  submitEffect,
+  type FieldError,
+} from '../api/client';
 import { EFFECT_TYPES, type EffectDraft, type EffectType, type OwnEffect, type Software } from '../api/types';
 import { BreakdownFields } from '../components/effect-form/BreakdownFields';
 import { ClipField, useReadyClips } from '../components/ClipField';
@@ -9,6 +17,7 @@ import { FormField } from '../components/FormField';
 import { EffectPlayer } from '../components/EffectPlayer';
 import { Message } from '../components/Message';
 import { RequireUser } from '../components/RequireUser';
+import { Panel } from '../components/Panel';
 import {
   changedSince,
   emptyForm,
@@ -24,6 +33,7 @@ import {
 import { frameStartMs } from '../lib/frames';
 import { EFFECT_STATUS_LABELS, TYPE_LABELS } from '../lib/labels';
 import { useUser } from '../lib/user';
+import { errorText } from '../lib/errors';
 
 interface SaveResult {
   notice?: string;
@@ -32,9 +42,6 @@ interface SaveResult {
   /** What was sent, to tell which messages are outdated by now. */
   sent?: EffectDraft;
 }
-
-const describe = (error: unknown) =>
-  error instanceof ApiError ? error.message : 'The server could not be reached. Try again.';
 
 const ownEffectKey = (id: string) => ['saved', 'own-effect', id];
 
@@ -92,9 +99,7 @@ function Loader() {
       </Message>
     );
   }
-  return (
-    <EffectEditor key={id ?? 'new'} effect={effect.data ?? null} software={software.data} source={source} />
-  );
+  return <EffectEditor key={id ?? 'new'} effect={effect.data ?? null} software={software.data} source={source} />;
 }
 
 /** Asks before leaving with unsaved changes, both inside the site and when closing the tab. */
@@ -173,7 +178,7 @@ function EffectEditor({ effect, software, source }: EditorProps) {
       return { notice: 'Sent for review.' };
     } catch (error) {
       const fields = error instanceof ApiError ? error.fields : [];
-      return { problem: `Saved, but not sent for review. ${describe(error)}`, fields, sent };
+      return { problem: `Saved, but not sent for review. ${errorText(error)}`, fields, sent };
     }
   };
 
@@ -184,7 +189,11 @@ function EffectEditor({ effect, software, source }: EditorProps) {
   };
 
   const result: SaveResult = save.error
-    ? { problem: describe(save.error), fields: save.error instanceof ApiError ? save.error.fields : [], sent: save.variables?.draft }
+    ? {
+        problem: errorText(save.error),
+        fields: save.error instanceof ApiError ? save.error.fields : [],
+        sent: save.variables?.draft,
+      }
     : (save.data ?? (save.isIdle ? (location.state as SaveResult | null) : null) ?? {});
   const { sent } = result;
   const fields = (result.fields ?? []).filter(({ field }) => !sent || !changedSince(sent, draftNow, field));
@@ -208,148 +217,159 @@ function EffectEditor({ effect, software, source }: EditorProps) {
 
   const status = effect?.status ?? 'DRAFT';
   return (
-    <div className="effect-editor" data-type={form.type}>
-      <title>{`${form.title || 'New effect'} | EditorAnalyzer`}</title>
-      <div className="editor-player">
-        {clip ? (
-          <EffectPlayer
-            key={form.clipId}
-            title="Your clip"
-            clip={clip}
-            steps={active ? timelineSteps(active.steps, clip.durationMs) : []}
-            selected={selected}
-            onSelect={setSelected}
-            onFrameChange={onFrameChange}
-          />
-        ) : (
-          <div className="no-clip">
-            <p>Choose a clip to see it here and mark the steps on it.</p>
-          </div>
-        )}
-      </div>
-
-      <form className="editor-form" onSubmit={onSubmit}>
-        <div>
-          <h1>{effect ? 'Edit effect' : 'Write an effect'}</h1>
-          {effect && <p>{EFFECT_STATUS_LABELS[status]}</p>}
-          {effect?.reviewNote && (
-            <div className="review-note">
-              <strong>An admin asks for a change</strong>
-              <p className="post-text">{effect.reviewNote}</p>
+    <Panel
+      path={[{ label: 'my-effects', to: '/my-effects' }, { label: effect?.slug ?? 'new' }]}
+      note={EFFECT_STATUS_LABELS[status]}
+    >
+      <div className="effect-editor" data-type={form.type}>
+        <title>{`${form.title || 'New effect'} | EditorAnalyzer`}</title>
+        <div className="editor-player">
+          {clip ? (
+            <EffectPlayer
+              key={form.clipId}
+              title="Your clip"
+              clip={clip}
+              steps={active ? timelineSteps(active.steps, clip.durationMs) : []}
+              selected={selected}
+              onSelect={setSelected}
+              onFrameChange={onFrameChange}
+            />
+          ) : (
+            <div className="no-clip">
+              <p>Choose a clip to see it here and mark the steps on it.</p>
             </div>
           )}
-          {source && <p>Your answer is in the first step. Split it up, and add a clip of your own that shows the effect.</p>}
         </div>
 
-        <FormField label="Name" error={errorFor('title')}>
-          {(control) => (
-            <input
-              {...control}
-              value={form.title}
-              maxLength={120}
-              required
-              onChange={(event) => change({ title: event.target.value })}
-            />
-          )}
-        </FormField>
-        <FormField
-          label="What you see on screen"
-          hint="Describe it the way someone would who does not know the name. This is what search looks at."
-          error={errorFor('summary')}
-        >
-          {(control) => (
-            <textarea
-              {...control}
-              value={form.summary}
-              rows={3}
-              maxLength={500}
-              required
-              onChange={(event) => change({ summary: event.target.value })}
-            />
-          )}
-        </FormField>
-        <FormField
-          label="Other names (optional)"
-          hint="Separate them with commas."
-          error={fields.find(({ field }) => field.startsWith('otherNames'))?.message}
-        >
-          {(control) => (
-            <input
-              {...control}
-              value={form.otherNames}
-              onChange={(event) => change({ otherNames: event.target.value })}
-            />
-          )}
-        </FormField>
-        <FormField label="Type" error={errorFor('type')}>
-          {(control) => (
-            <select
-              {...control}
-              value={form.type}
-              onChange={(event) => change({ type: event.target.value as EffectType })}
-            >
-              {EFFECT_TYPES.map((type) => (
-                <option key={type} value={type}>
-                  {TYPE_LABELS[type]}
-                </option>
-              ))}
-            </select>
-          )}
-        </FormField>
-        <ClipField
-          clips={clips}
-          value={form.clipId}
-          error={errorFor('clipId')}
-          onChange={(clipId) => change({ clipId })}
-        />
-
-        {form.breakdowns.map((breakdown, index) => (
-          <BreakdownFields
-            key={breakdown.key}
-            breakdown={breakdown}
-            name={nameOf(breakdown.software)}
-            choices={software.filter((item) => item.slug === breakdown.software || unused.includes(item))}
-            errorFor={(field) => errorFor(`breakdowns.${index}.${field}`)}
-            currentTime={currentTime}
-            onChange={(next) => changeBreakdown(breakdown.key, next)}
-            onRemove={() => change({ breakdowns: form.breakdowns.filter(({ key }) => key !== breakdown.key) })}
-            onFocus={() => setActiveKey(breakdown.key)}
-          />
-        ))}
-        {errorFor('breakdowns') && <p className="field-error">{errorFor('breakdowns')}</p>}
-        {unused.length > 0 && (
-          <button
-            type="button"
-            onClick={() => change({ breakdowns: [...form.breakdowns, newBreakdown(unused[0]!.slug)] })}
-          >
-            {form.breakdowns.length === 0 ? 'Add steps' : 'Add steps for another software'}
-          </button>
-        )}
-
-        <div className="save-bar">
-          {result.problem && (
-            <p className="form-error" role="alert">
-              {result.problem}
-              {fields.length > 0 && ' See the messages next to the fields.'}
-            </p>
-          )}
-          {result.notice && !unsaved && !save.isPending && <p role="status">{result.notice}</p>}
-          {status === 'PUBLISHED' && !isAdmin && (
-            <p>Saving a change takes the page offline until it is approved again.</p>
-          )}
-          <div className="row-actions">
-            <button type="submit" value="save" className={status === 'DRAFT' ? undefined : 'primary'} disabled={save.isPending}>
-              {status === 'DRAFT' ? 'Save draft' : 'Save changes'}
-            </button>
-            {status === 'DRAFT' && (
-              <button type="submit" value="review" className="primary" disabled={save.isPending}>
-                Send for review
-              </button>
+        <form className="editor-form" onSubmit={onSubmit}>
+          <div>
+            <h1>{effect ? 'Edit effect' : 'Write an effect'}</h1>
+            {effect?.reviewNote && (
+              <div className="review-note">
+                <strong>An admin asks for a change</strong>
+                <p className="post-text">{effect.reviewNote}</p>
+              </div>
             )}
-            {effect?.clipId && !unsaved && <Link to={`/my-effects/${effect.id}/preview`}>See how it will look</Link>}
+            {source && (
+              <p>Your answer is in the first step. Split it up, and add a clip of your own that shows the effect.</p>
+            )}
           </div>
-        </div>
-      </form>
-    </div>
+
+          <FormField label="Name" error={errorFor('title')}>
+            {(control) => (
+              <input
+                {...control}
+                value={form.title}
+                maxLength={120}
+                required
+                onChange={(event) => change({ title: event.target.value })}
+              />
+            )}
+          </FormField>
+          <FormField
+            label="What you see on screen"
+            hint="Describe it the way someone would who does not know the name. This is what search looks at."
+            error={errorFor('summary')}
+          >
+            {(control) => (
+              <textarea
+                {...control}
+                value={form.summary}
+                rows={3}
+                maxLength={500}
+                required
+                onChange={(event) => change({ summary: event.target.value })}
+              />
+            )}
+          </FormField>
+          <FormField
+            label="Other names (optional)"
+            hint="Separate them with commas."
+            error={fields.find(({ field }) => field.startsWith('otherNames'))?.message}
+          >
+            {(control) => (
+              <input
+                {...control}
+                value={form.otherNames}
+                onChange={(event) => change({ otherNames: event.target.value })}
+              />
+            )}
+          </FormField>
+          <FormField label="Type" error={errorFor('type')}>
+            {(control) => (
+              <select
+                {...control}
+                value={form.type}
+                onChange={(event) => change({ type: event.target.value as EffectType })}
+              >
+                {EFFECT_TYPES.map((type) => (
+                  <option key={type} value={type}>
+                    {TYPE_LABELS[type]}
+                  </option>
+                ))}
+              </select>
+            )}
+          </FormField>
+          <ClipField
+            clips={clips}
+            value={form.clipId}
+            error={errorFor('clipId')}
+            onChange={(clipId) => change({ clipId })}
+          />
+
+          {form.breakdowns.map((breakdown, index) => (
+            <BreakdownFields
+              key={breakdown.key}
+              breakdown={breakdown}
+              name={nameOf(breakdown.software)}
+              choices={software.filter((item) => item.slug === breakdown.software || unused.includes(item))}
+              errorFor={(field) => errorFor(`breakdowns.${index}.${field}`)}
+              currentTime={currentTime}
+              onChange={(next) => changeBreakdown(breakdown.key, next)}
+              onRemove={() => change({ breakdowns: form.breakdowns.filter(({ key }) => key !== breakdown.key) })}
+              onFocus={() => setActiveKey(breakdown.key)}
+            />
+          ))}
+          {errorFor('breakdowns') && <p className="field-error">{errorFor('breakdowns')}</p>}
+          {unused.length > 0 && (
+            <button
+              type="button"
+              onClick={() => change({ breakdowns: [...form.breakdowns, newBreakdown(unused[0]!.slug)] })}
+            >
+              {form.breakdowns.length === 0 ? 'Add steps' : 'Add steps for another software'}
+            </button>
+          )}
+
+          <div className="save-bar">
+            {result.problem && (
+              <p className="form-error" role="alert">
+                {result.problem}
+                {fields.length > 0 && ' See the messages next to the fields.'}
+              </p>
+            )}
+            {result.notice && !unsaved && !save.isPending && <p role="status">{result.notice}</p>}
+            {status === 'PUBLISHED' && !isAdmin && (
+              <p>Saving a change takes the page offline until it is approved again.</p>
+            )}
+            <div className="row-actions">
+              <button
+                type="submit"
+                value="save"
+                className={status === 'DRAFT' ? undefined : 'primary'}
+                disabled={save.isPending}
+              >
+                {status === 'DRAFT' ? 'Save draft' : 'Save changes'}
+              </button>
+              {status === 'DRAFT' && (
+                <button type="submit" value="review" className="primary" disabled={save.isPending}>
+                  Send for review
+                </button>
+              )}
+              {effect?.clipId && !unsaved && <Link to={`/my-effects/${effect.id}/preview`}>See how it will look</Link>}
+            </div>
+          </div>
+        </form>
+      </div>
+    </Panel>
   );
 }

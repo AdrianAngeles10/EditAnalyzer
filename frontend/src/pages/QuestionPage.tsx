@@ -17,11 +17,10 @@ import { EffectPlayer } from '../components/EffectPlayer';
 import { FormField } from '../components/FormField';
 import { Message } from '../components/Message';
 import { ReportControl } from '../components/ReportControl';
+import { Panel } from '../components/Panel';
+import { errorText } from '../lib/errors';
 import { loginPath } from '../lib/navigation';
 import { useUser } from '../lib/user';
-
-const describe = (error: unknown) =>
-  error instanceof ApiError ? error.message : 'The server could not be reached. Try again.';
 
 export function QuestionPage() {
   const { id = '' } = useParams();
@@ -59,49 +58,52 @@ function QuestionView({ question }: { question: QuestionDetail }) {
   const count = question.answers.length;
 
   return (
-    <article className="effect question">
-      <title>{`${question.title} | EditorAnalyzer`}</title>
-      <header className="effect-header">
-        <h1>{question.title}</h1>
-        <Byline author={question.author} createdAt={question.createdAt} edited={question.edited} />
-        {question.body && <p className="post-text">{question.body}</p>}
-        {question.mine && (
-          <div className="row-actions">
-            <Link to={`/questions/${question.id}/edit`}>Edit question</Link>
-            <button
-              type="button"
-              className="text-button"
-              disabled={remove.isPending}
-              onClick={() => {
-                if (window.confirm('Delete this question and all its answers? This cannot be undone.')) remove.mutate();
-              }}
-            >
-              Delete question
-            </button>
-          </div>
-        )}
-        {!question.mine && <ReportControl type="QUESTION" post={question.id} name="this question" />}
-        {remove.error && (
-          <p className="field-error" role="alert">
-            {describe(remove.error)}
-          </p>
-        )}
-      </header>
+    <Panel path={[{ label: 'questions', to: '/questions' }, { label: question.title }]}>
+      <article className="effect question">
+        <title>{`${question.title} | EditorAnalyzer`}</title>
+        <header className="effect-header">
+          <h1>{question.title}</h1>
+          <Byline author={question.author} createdAt={question.createdAt} edited={question.edited} />
+          {question.body && <p className="post-text">{question.body}</p>}
+          {question.mine && (
+            <div className="row-actions">
+              <Link to={`/questions/${question.id}/edit`}>Edit question</Link>
+              <button
+                type="button"
+                className="text-button"
+                disabled={remove.isPending}
+                onClick={() => {
+                  if (window.confirm('Delete this question and all its answers? This cannot be undone.'))
+                    remove.mutate();
+                }}
+              >
+                Delete question
+              </button>
+            </div>
+          )}
+          {!question.mine && <ReportControl type="QUESTION" post={question.id} name="this question" />}
+          {remove.error && (
+            <p className="field-error" role="alert">
+              {errorText(remove.error)}
+            </p>
+          )}
+        </header>
 
-      <EffectPlayer key={question.momentMs} title={question.title} clip={question.clip} markMs={question.momentMs} />
+        <EffectPlayer key={question.momentMs} title={question.title} clip={question.clip} markMs={question.momentMs} />
 
-      <section className="breakdown" aria-label="Answers">
-        <h2>{count === 0 ? 'No answers yet' : count === 1 ? '1 answer' : `${count} answers`}</h2>
-        {count > 0 && (
-          <ul className="answers">
-            {question.answers.map((answer) => (
-              <AnswerItem key={answer.id} answer={answer} question={question} />
-            ))}
-          </ul>
-        )}
-        <AnswerForm questionId={question.id} />
-      </section>
-    </article>
+        <section className="breakdown" aria-label="Answers">
+          <h2>{count === 0 ? 'No answers yet' : count === 1 ? '1 answer' : `${count} answers`}</h2>
+          {count > 0 && (
+            <ul className="answers">
+              {question.answers.map((answer) => (
+                <AnswerItem key={answer.id} answer={answer} question={question} />
+              ))}
+            </ul>
+          )}
+          <AnswerForm questionId={question.id} />
+        </section>
+      </article>
+    </Panel>
   );
 }
 
@@ -135,7 +137,7 @@ function AnswerItem({ answer, question }: { answer: Answer; question: QuestionDe
           label="Your answer"
           initial={answer.body}
           submitLabel="Save answer"
-          error={edit.error && describe(edit.error)}
+          error={edit.error && errorText(edit.error)}
           busy={edit.isPending}
           onCancel={() => setEditing(false)}
           onSubmit={(body) => edit.mutate(body, { onSuccess: () => setEditing(false) })}
@@ -193,7 +195,7 @@ function AnswerItem({ answer, question }: { answer: Answer; question: QuestionDe
       {!answer.mine && <ReportControl type="ANSWER" post={answer.id} name={`the answer by ${answer.author}`} />}
       {error && (
         <p className="field-error" role="alert">
-          {describe(error)}
+          {errorText(error)}
         </p>
       )}
     </li>
@@ -214,7 +216,7 @@ function AnswerForm({ questionId }: { questionId: string }) {
       label="Your answer"
       hint="Name the effect if you know it, then say how to build it."
       submitLabel="Post answer"
-      error={add.error && describe(add.error)}
+      error={add.error && errorText(add.error)}
       busy={add.isPending}
       onSubmit={(body) => add.mutate(body, { onSuccess: () => setSent((count) => count + 1) })}
     />

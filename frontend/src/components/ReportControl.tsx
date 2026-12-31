@@ -3,6 +3,7 @@ import { useState, type FormEvent } from 'react';
 import { ApiError, sendReport } from '../api/client';
 import type { PostType, ReportReason } from '../api/types';
 import { REASON_LABELS } from '../lib/labels';
+import { errorText } from '../lib/errors';
 import { FormField } from './FormField';
 
 interface Props {
@@ -76,7 +77,11 @@ export function ReportControl({ type, post, name }: Props) {
             />
           )}
         </FormField>
-        <FormField label="Your email (optional)" hint="Only admins see it, to ask you back." error={errorFor('contactEmail')}>
+        <FormField
+          label="Your email (optional)"
+          hint="Only admins see it, to ask you back."
+          error={errorFor('contactEmail')}
+        >
           {(control) => (
             <input
               {...control}
@@ -90,7 +95,7 @@ export function ReportControl({ type, post, name }: Props) {
         </FormField>
         {error && fields.length === 0 && (
           <p className="form-error" role="alert">
-            {error instanceof ApiError ? error.message : 'The server could not be reached. Try again.'}
+            {errorText(error)}
           </p>
         )}
         <div className="row-actions">

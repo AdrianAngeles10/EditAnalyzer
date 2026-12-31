@@ -1,0 +1,100 @@
+/*
+ * Near black without any tint, like a grading room, so the page never changes how a clip looks.
+ * Color has one job: telling kinds of effects apart. Everything else is white on black.
+ */
+@font-face {
+  font-family: 'Pixelify Sans';
+  src: url('../fonts/pixelify-sans.woff2') format('woff2');
+  font-weight: 400 700;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: Inter;
+  src: url('../fonts/inter.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'JetBrains Mono';
+  src: url('../fonts/jetbrains-mono.woff2') format('woff2');
+  font-weight: 100 800;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: dark;
+
+  --page: #070708;
+  --panel: #0e0e10;
+  --raised: #18181b;
+  --field: #131316;
+  --well: #000;
+  --line: #27272b;
+  /* Clear enough to show where a control ends. */
+  --edge: #6d6d76;
+  --ink: #f0f0f2;
+  --ink-soft: #a6a6af;
+  --on-light: #0c0c0e;
+  --focus: #8ab8ff;
+  --error: #ff8a94;
+  --error-fill: #b3263a;
+
+  --transition: #a99be6;
+  --text: #e9b25c;
+  --camera: #6cc3bd;
+  --color: #e88fa8;
+
+  /* Pixel letters for names, plain ones for reading, even ones for places and numbers. */
+  --display: 'Pixelify Sans', 'Trebuchet MS', sans-serif;
+  --body: Inter, 'Segoe UI', system-ui, sans-serif;
+  --mono: 'JetBrains Mono', Consolas, monospace;
+
+  --corner: 6px;
+  --gutter: clamp(0.75rem, 2vw, 1.5rem);
+}
+
+[data-type='TRANSITION'] {
+  --label: var(--transition);
+}
+[data-type='TEXT'] {
+  --label: var(--text);
+}
+[data-type='CAMERA_MOVE'] {
+  --label: var(--camera);
+}
+[data-type='COLOR'] {
+  --label: var(--color);
+}
+
+[data-finding='CUT'] {
+  --label: #c9c9cf;
+}
+[data-finding='ONE_FRAMER'] {
+  --label: var(--color);
+}
+[data-finding='FLASH'] {
+  --label: #f3e27a;
+}
+[data-finding='SHAKE'] {
+  --label: var(--text);
+}
+[data-finding='ZOOM'] {
+  --label: var(--camera);
+}
+[data-finding='SLIDE'] {
+  --label: var(--transition);
+}
+[data-finding='SPIN'] {
+  --label: #8fc7f2;
+}
+[data-finding='TURN'] {
+  --label: #8ed081;
+}
+[data-finding='PAIR'] {
+  --label: #d9b48f;
+}
+[data-finding='BLACK'] {
+  --label: #85858f;
+}

@@ -1,24 +1,28 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router';
-import { ApiError, deleteEffect, fetchOwnEffects } from '../api/client';
+import { deleteEffect, fetchOwnEffects } from '../api/client';
 import type { OwnEffectSummary } from '../api/types';
-import { Message } from '../components/Message';
+import { LoadFailed } from '../components/LoadFailed';
+import { Panel } from '../components/Panel';
 import { RequireUser } from '../components/RequireUser';
 import { EFFECT_STATUS_LABELS } from '../lib/labels';
+import { errorText } from '../lib/errors';
 
 const OWN_EFFECTS_KEY = ['saved', 'own-effects'];
 
 export function MyEffectsPage() {
   return (
     <RequireUser>
-      <title>My effects | EditorAnalyzer</title>
-      <div className="page-heading">
-        <h1>My effects</h1>
-        <Link className="button-link" to="/my-effects/new">
-          Write an effect
-        </Link>
-      </div>
-      <OwnEffects />
+      <Panel path={[{ label: 'my-effects' }]}>
+        <title>My effects | EditorAnalyzer</title>
+        <div className="page-heading">
+          <h1>My effects</h1>
+          <Link className="button-link" to="/my-effects/new">
+            Write an effect
+          </Link>
+        </div>
+        <OwnEffects />
+      </Panel>
     </RequireUser>
   );
 }
@@ -28,13 +32,7 @@ function OwnEffects() {
 
   if (effects.isPending) return <p role="status">Loading your effects</p>;
   if (effects.isError) {
-    return (
-      <Message title="Your effects did not load">
-        <button type="button" onClick={() => effects.refetch()}>
-          Try again
-        </button>
-      </Message>
-    );
+    return <LoadFailed what="Your effects" onRetry={() => void effects.refetch()} />;
   }
   if (effects.data.length === 0) {
     return <p>You have not written any effects. Start with one you know well and explain it step by step.</p>;
@@ -58,13 +56,19 @@ function EffectRow({ effect }: { effect: OwnEffectSummary }) {
 
   return (
     <li>
-      {effect.posterUrl ? <img className="clip-picture" src={effect.posterUrl} alt="" /> : <div className="clip-picture" />}
+      {effect.posterUrl ? (
+        <img className="clip-picture" src={effect.posterUrl} alt="" />
+      ) : (
+        <div className="clip-picture" />
+      )}
       <div>
-        <p className="clip-name">{removed ? effect.title : <Link to={`/my-effects/${effect.id}`}>{effect.title}</Link>}</p>
+        <p className="clip-name">
+          {removed ? effect.title : <Link to={`/my-effects/${effect.id}`}>{effect.title}</Link>}
+        </p>
         <p>{EFFECT_STATUS_LABELS[effect.status]}</p>
         {remove.error && (
           <p className="field-error" role="alert">
-            {remove.error instanceof ApiError ? remove.error.message : 'That did not work. Try again.'}
+            {errorText(remove.error)}
           </p>
         )}
       </div>

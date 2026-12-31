@@ -570,7 +570,8 @@ it('offers to look for effects in a clip from before', async () => {
   answer('POST', '/api/media/c1/analyze', () => json(clip({ clip: { ...detail.clip, previewUrl: '/p.mp4' }, analysis: 'WAITING' })));
   openClip({ analysis: 'NONE' });
   await userEvent.click(await screen.findByRole('button', { name: 'Find effects' }));
-  expect(await screen.findByText(/Looking for effects/)).toBeInTheDocument();
+  expect(await screen.findByText(/^Looking for effects\. A short clip/)).toBeInTheDocument();
+  expect(screen.getByText('Looking for effects')).toHaveAttribute('aria-current', 'step');
 });
 
 it('copies the movement for After Effects', async () => {
@@ -585,7 +586,8 @@ it('copies the movement for After Effects', async () => {
 it('shows the result of an upload on the same page', async () => {
   answer('GET', '/api/media/c1/analysis', () => json({ findings: [], track: [], cards: [] }));
   const router = openClip({ analysis: 'WAITING' });
-  expect(await screen.findByText(/Looking for effects/)).toBeInTheDocument();
+  expect(await screen.findByText(/^Looking for effects\. A short clip/)).toBeInTheDocument();
+  expect(screen.getByText('Looking for effects')).toHaveAttribute('aria-current', 'step');
   expect(screen.getByLabelText('Describe what you see')).toBeInTheDocument();
   await userEvent.click(screen.getByRole('button', { name: 'Close' }));
   expect(router.state.location.search).toBe('');
@@ -623,4 +625,52 @@ it('gives a long clip a wider timeline and only draws a part of its keyframes', 
   expect(scrubber.parentElement).toHaveStyle({ width: '400%' });
   fireEvent.change(scrubber, { target: { value: '900' } });
   expect(screen.getByText('Showing frames 840 to 1019. Copying takes all 1800.')).toBeInTheDocument();
+});
+
+it('refuses a file that is not a video as soon as it is chosen', async () => {
+  openClips();
+  const visitor = userEvent.setup({ applyAccept: false });
+  await visitor.upload(await screen.findByLabelText(/Upload a clip/), new File(['x'], 'cat.png', { type: 'image/png' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('cat.png is not a video');
+  expect(screen.getByRole('button', { name: 'Upload clip' })).toBeDisabled();
+});
+
+it('puts an effect back on the list after removing it', async () => {
+  let saved = true;
+  const changes: unknown[] = [];
+  answer('GET', '/api/auth/me', () => json({ user: sam }));
+  const normal = fetchMock.getMockImplementation()!;
+  fetchMock.mockImplementation((url, init) => {
+    if (url.startsWith('/api/me/saved') && (init?.method ?? 'GET') === 'GET') {
+      const items = saved ? [{ ...list.items[0]!, tried: true }] : [];
+      return json({ ...list, items, totalItems: items.length });
+    }
+    if (url.startsWith('/api/me/saved/')) {
+      changes.push(init!.method);
+      if (init!.method !== 'PATCH') saved = init!.method === 'PUT';
+      return json({ saved, tried: init!.method === 'PATCH' });
+    }
+    return normal(url, init);
+  });
+  open('/my-list');
+  await userEvent.click(await screen.findByRole('button', { name: 'Remove Test blocks' }));
+  await userEvent.click(await screen.findByRole('button', { name: 'Undo' }));
+  expect(await screen.findByRole('link', { name: /Test blocks/ })).toBeInTheDocument();
+  await waitFor(() => expect(changes).toEqual(['DELETE', 'PUT', 'PATCH']));
+});
+
+it('goes to the search box with a key, but not while typing', async () => {
+  open('/');
+  const box = await screen.findByLabelText('Describe what you see');
+  await userEvent.keyboard('/');
+  expect(box).toHaveFocus();
+  await userEvent.keyboard('a/b');
+  expect(box).toHaveValue('a/b');
+});
+
+it('shows the way back above an effect', async () => {
+  open('/effects/test-blocks');
+  const crumbs = await screen.findByRole('navigation', { name: 'Breadcrumb' });
+  expect(within(crumbs).getByRole('link', { name: 'effects' })).toHaveAttribute('href', '/');
+  expect(within(crumbs).getByText('test-blocks')).toBeInTheDocument();
 });

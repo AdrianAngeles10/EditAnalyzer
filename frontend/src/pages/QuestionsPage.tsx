@@ -4,6 +4,8 @@ import { fetchQuestions } from '../api/client';
 import { Byline } from '../components/Byline';
 import { Message } from '../components/Message';
 import { Pager } from '../components/Pager';
+import { LoadFailed } from '../components/LoadFailed';
+import { Panel } from '../components/Panel';
 import { readPage } from '../lib/page';
 
 export function QuestionsPage() {
@@ -24,7 +26,10 @@ export function QuestionsPage() {
   };
 
   return (
-    <>
+    <Panel
+      path={[{ label: 'questions' }]}
+      note={questions.data && `${questions.data.totalItems} ${onlyOpen ? 'open' : 'asked'}`}
+    >
       <title>Questions | EditorAnalyzer</title>
       <div className="page-heading">
         <h1>How is this done?</h1>
@@ -44,11 +49,7 @@ export function QuestionsPage() {
 
       {questions.isPending && <p role="status">Loading questions</p>}
       {questions.isError && !questions.data && (
-        <Message title="The questions did not load">
-          <button type="button" onClick={() => questions.refetch()}>
-            Try again
-          </button>
-        </Message>
+        <LoadFailed what="The questions" onRetry={() => void questions.refetch()} />
       )}
       {questions.data?.items.length === 0 && (
         <Message title={onlyOpen ? 'No open questions' : 'No questions yet'}>
@@ -77,6 +78,6 @@ export function QuestionsPage() {
           <Pager page={page} totalPages={questions.data.totalPages} onChange={(next) => go({ page: next })} />
         </>
       )}
-    </>
+    </Panel>
   );
 }

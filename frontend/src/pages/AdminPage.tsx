@@ -2,7 +2,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import {
-  ApiError,
   blockUser,
   dismissReports,
   fetchPending,
@@ -12,9 +11,11 @@ import {
   restorePost,
 } from '../api/client';
 import type { PendingEffect, RemovedPost, ReportedPost } from '../api/types';
-import { Message } from '../components/Message';
+import { LoadFailed } from '../components/LoadFailed';
 import { RemoveForm } from '../components/RemoveForm';
 import { RequireUser } from '../components/RequireUser';
+import { Panel } from '../components/Panel';
+import { errorText } from '../lib/errors';
 import { POST_LABELS, REASON_LABELS } from '../lib/labels';
 
 // Under "saved", so that logging out forgets these too.
@@ -25,9 +26,6 @@ type View = keyof typeof VIEWS;
 
 const date = (value: string) => new Date(value).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 
-const describe = (error: unknown) =>
-  error instanceof ApiError ? error.message : 'The server could not be reached. Try again.';
-
 export function AdminPage() {
   const [params, setParams] = useSearchParams();
   const chosen = params.get('view');
@@ -35,30 +33,32 @@ export function AdminPage() {
 
   return (
     <RequireUser admin>
-      <title>Admin | EditorAnalyzer</title>
-      <h1>Admin</h1>
-      <div className="question-filter admin-views" role="group" aria-label="Show">
-        {Object.entries(VIEWS).map(([name, label]) => (
-          <button key={name} type="button" aria-pressed={name === view} onClick={() => setParams({ view: name })}>
-            {label}
-          </button>
-        ))}
-      </div>
-      {view === 'reports' && (
-        <List name="reports" load={fetchReported} empty="No open reports.">
-          {(post) => <ReportedItem key={`${post.type} ${post.id}`} post={post} />}
-        </List>
-      )}
-      {view === 'review' && (
-        <List name="review" load={fetchPending} empty="No effects are waiting for review.">
-          {(effect) => <PendingItem key={effect.id} effect={effect} />}
-        </List>
-      )}
-      {view === 'removed' && (
-        <List name="removed" load={fetchRemoved} empty="Nothing has been removed.">
-          {(post) => <RemovedItem key={`${post.type} ${post.id}`} post={post} />}
-        </List>
-      )}
+      <Panel path={[{ label: 'admin' }]}>
+        <title>Admin | EditorAnalyzer</title>
+        <h1>Admin</h1>
+        <div className="question-filter admin-views" role="group" aria-label="Show">
+          {Object.entries(VIEWS).map(([name, label]) => (
+            <button key={name} type="button" aria-pressed={name === view} onClick={() => setParams({ view: name })}>
+              {label}
+            </button>
+          ))}
+        </div>
+        {view === 'reports' && (
+          <List name="reports" load={fetchReported} empty="No open reports.">
+            {(post) => <ReportedItem key={`${post.type} ${post.id}`} post={post} />}
+          </List>
+        )}
+        {view === 'review' && (
+          <List name="review" load={fetchPending} empty="No effects are waiting for review.">
+            {(effect) => <PendingItem key={effect.id} effect={effect} />}
+          </List>
+        )}
+        {view === 'removed' && (
+          <List name="removed" load={fetchRemoved} empty="Nothing has been removed.">
+            {(post) => <RemovedItem key={`${post.type} ${post.id}`} post={post} />}
+          </List>
+        )}
+      </Panel>
     </RequireUser>
   );
 }
@@ -74,13 +74,7 @@ function List<T>({ name, load, empty, children }: ListProps<T>) {
   const items = useQuery({ queryKey: [...ADMIN_KEY, name], queryFn: ({ signal }) => load(signal), staleTime: 0 });
   if (items.isPending) return <p role="status">Loading</p>;
   if (items.isError) {
-    return (
-      <Message title="The list did not load">
-        <button type="button" onClick={() => items.refetch()}>
-          Try again
-        </button>
-      </Message>
-    );
+    return <LoadFailed what="The list" onRetry={() => void items.refetch()} />;
   }
   if (items.data.length === 0) return <p>{empty}</p>;
   return <ul className="admin-list">{items.data.map(children)}</ul>;
@@ -148,7 +142,8 @@ function ReportedItem({ post }: { post: ReportedPost }) {
                 className="text-button"
                 disabled={block.isPending}
                 onClick={() => {
-                  if (window.confirm(`Block ${author}? They are logged out and cannot log in again.`)) block.mutate(author);
+                  if (window.confirm(`Block ${author}? They are logged out and cannot log in again.`))
+                    block.mutate(author);
                 }}
               >
                 Block {author}
@@ -158,7 +153,7 @@ function ReportedItem({ post }: { post: ReportedPost }) {
         )}
         {error && (
           <p className="field-error" role="alert">
-            {describe(error)}
+            {errorText(error)}
           </p>
         )}
       </div>
@@ -211,7 +206,7 @@ function RemovedItem({ post }: { post: RemovedPost }) {
         )}
         {restore.error && (
           <p className="field-error" role="alert">
-            {describe(restore.error)}
+            {errorText(restore.error)}
           </p>
         )}
       </div>

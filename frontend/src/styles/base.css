@@ -1,0 +1,213 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-padding-top: 5rem;
+}
+
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--ink);
+  font: 1rem/1.55 var(--body);
+}
+
+h1,
+h2,
+h3,
+p,
+ul,
+ol,
+dl,
+dd,
+figure {
+  margin: 0;
+  padding: 0;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--display);
+  font-weight: 600;
+  line-height: 1.12;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+h1 {
+  font-size: clamp(2rem, 1.5rem + 2vw, 3.1rem);
+}
+
+h2 {
+  font-size: 1.6rem;
+}
+
+/* Small pixel letters are easy to mix up, such as C and O, so small headings use plain ones. */
+h3 {
+  font: 600 1.05rem/1.35 var(--body);
+}
+
+a {
+  color: var(--ink);
+  text-underline-offset: 0.2em;
+  text-decoration-color: var(--edge);
+}
+
+a:hover {
+  text-decoration-color: currentColor;
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+button,
+select,
+.button-link {
+  min-height: 2.5rem;
+  padding: 0 0.9rem;
+  border: 1px solid var(--edge);
+  border-radius: var(--corner);
+  background: var(--raised);
+  color: var(--ink);
+  font: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:hover:not(:disabled) {
+  border-color: var(--ink);
+}
+
+button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+button[aria-pressed='true'],
+button.primary,
+.button-link {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--on-light);
+}
+
+button.primary,
+.button-link {
+  font-weight: 600;
+}
+
+button.primary:hover:not(:disabled),
+.button-link:hover {
+  background: #fff;
+}
+
+.button-link {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+
+button.danger {
+  border-color: var(--error-fill);
+  background: var(--error-fill);
+  color: #fff;
+}
+
+.text-button,
+.text-button[aria-pressed] {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  text-align: left;
+  text-decoration: underline;
+  text-decoration-color: var(--edge);
+  text-underline-offset: 0.2em;
+}
+
+.text-button:hover:not(:disabled) {
+  text-decoration-color: currentColor;
+}
+
+label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+input,
+textarea {
+  font: inherit;
+}
+
+input[type='checkbox'],
+progress {
+  accent-color: var(--ink);
+}
+
+progress {
+  height: 0.6rem;
+}
+
+input::file-selector-button {
+  min-height: 2.5rem;
+  margin-right: 0.9rem;
+  padding: 0 0.9rem;
+  border: 1px solid var(--edge);
+  border-radius: var(--corner);
+  background: var(--raised);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+kbd {
+  display: inline-block;
+  min-width: 1.8rem;
+  padding: 0.1rem 0.45rem;
+  border: 1px solid var(--edge);
+  border-radius: 4px;
+  background: var(--raised);
+  font: 0.85rem var(--mono);
+  text-align: center;
+}
+
+/* Places, times and other facts next to the words. */
+.meta,
+.byline,
+.field-hint {
+  color: var(--ink-soft);
+  font-size: 0.9rem;
+}
+
+.meta {
+  font-family: var(--mono);
+  font-size: 0.82rem;
+}
+
+.field-error,
+.form-error {
+  color: var(--error);
+}
+
+.row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}

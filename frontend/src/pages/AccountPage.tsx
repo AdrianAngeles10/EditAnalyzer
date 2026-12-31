@@ -2,40 +2,11 @@ import { useMutation } from '@tanstack/react-query';
 import type { FormEvent } from 'react';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router';
 import { ApiError, logIn, register } from '../api/client';
+import { FormField } from '../components/FormField';
+import { Panel } from '../components/Panel';
 import { safeNext } from '../lib/navigation';
 import { useSetUser, useUser } from '../lib/user';
-
-interface FieldProps {
-  name: string;
-  label: string;
-  type?: string;
-  autoComplete: string;
-  hint?: string;
-  error?: string;
-}
-
-function Field({ name, label, type = 'text', autoComplete, hint, error }: FieldProps) {
-  const note = error ?? hint;
-  return (
-    <div className="field">
-      <label htmlFor={name}>{label}</label>
-      <input
-        id={name}
-        name={name}
-        type={type}
-        autoComplete={autoComplete}
-        required
-        aria-invalid={Boolean(error)}
-        aria-describedby={note && `${name}-note`}
-      />
-      {note && (
-        <p id={`${name}-note`} className={error ? 'field-error' : 'field-hint'}>
-          {note}
-        </p>
-      )}
-    </div>
-  );
-}
+import { errorText } from '../lib/errors';
 
 export function AccountPage({ mode }: { mode: 'login' | 'signup' }) {
   const signingUp = mode === 'signup';
@@ -70,33 +41,42 @@ export function AccountPage({ mode }: { mode: 'login' | 'signup' }) {
 
   const title = signingUp ? 'Create an account' : 'Log in';
   return (
-    <div className="account">
+    <Panel className="account" path={[{ label: signingUp ? 'signup' : 'login' }]}>
       <title>{`${title} | EditorAnalyzer`}</title>
       <h1>{title}</h1>
       <form onSubmit={onSubmit}>
         {error && fields.length === 0 && (
           <p className="form-error" role="alert">
-            {error instanceof ApiError ? error.message : 'The server could not be reached. Try again.'}
+            {errorText(error)}
           </p>
         )}
-        <Field name="email" label="Email" type="email" autoComplete="email" error={errorFor('email')} />
+        <FormField label="Email" error={errorFor('email')}>
+          {(control) => <input {...control} name="email" type="email" autoComplete="email" required />}
+        </FormField>
         {signingUp && (
-          <Field
-            name="username"
+          <FormField
             label="Username"
-            autoComplete="username"
             hint="Other people see this. 3 to 30 letters, numbers, dashes or underscores."
             error={errorFor('username')}
-          />
+          >
+            {(control) => <input {...control} name="username" autoComplete="username" required />}
+          </FormField>
         )}
-        <Field
-          name="password"
+        <FormField
           label="Password"
-          type="password"
-          autoComplete={signingUp ? 'new-password' : 'current-password'}
           hint={signingUp ? 'At least 10 characters.' : undefined}
           error={errorFor('password')}
-        />
+        >
+          {(control) => (
+            <input
+              {...control}
+              name="password"
+              type="password"
+              autoComplete={signingUp ? 'new-password' : 'current-password'}
+              required
+            />
+          )}
+        </FormField>
         <button type="submit" className="primary" disabled={submit.isPending}>
           {signingUp ? 'Create account' : 'Log in'}
         </button>
@@ -107,6 +87,6 @@ export function AccountPage({ mode }: { mode: 'login' | 'signup' }) {
           {signingUp ? 'Log in' : 'Create an account'}
         </Link>
       </p>
-    </div>
+    </Panel>
   );
 }

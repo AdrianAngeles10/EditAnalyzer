@@ -1,0 +1,371 @@
+/* Uploading */
+
+.upload-panel > .panel-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(16rem, 1fr);
+  gap: 1.5rem 2.5rem;
+}
+
+.upload-panel .panel-body > div {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: 1rem;
+}
+
+.how-it-works {
+  display: grid;
+  align-content: start;
+  gap: 0.9rem;
+  list-style: none;
+  color: var(--ink-soft);
+  counter-reset: way;
+}
+
+.how-it-works li {
+  padding-left: 2.6rem;
+  counter-increment: way;
+}
+
+.how-it-works li::before {
+  content: counter(way);
+  float: left;
+  width: 1.7rem;
+  margin-left: -2.6rem;
+  border: 1px solid var(--edge);
+  border-radius: 4px;
+  color: var(--ink);
+  font: 600 0.9rem/1.6rem var(--mono);
+  text-align: center;
+}
+
+.how-it-works strong {
+  color: var(--ink);
+}
+
+.upload-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.9rem;
+  justify-items: start;
+  width: 100%;
+  max-width: 42rem;
+}
+
+.drop-zone {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  gap: 0.75rem;
+  width: 100%;
+  padding: 1.25rem;
+  border: 1px dashed var(--edge);
+  border-radius: var(--corner);
+  background: var(--field);
+}
+
+h1 + .upload-form {
+  margin-top: 1.25rem;
+}
+
+.drop-zone[data-over] {
+  border: 1px solid var(--ink);
+  background: var(--raised);
+}
+
+.drop-zone[data-problem] {
+  border-color: var(--error);
+}
+
+.drop-zone label {
+  font-weight: 600;
+}
+
+.drop-zone input {
+  max-width: 100%;
+}
+
+.drop-zone .meta {
+  overflow-wrap: anywhere;
+}
+
+.sending {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 3rem auto;
+  align-items: center;
+  gap: 0.9rem;
+  width: 100%;
+}
+
+.sending progress {
+  width: 100%;
+}
+
+.check-label {
+  align-items: flex-start;
+}
+
+.check-label input {
+  flex: none;
+  width: 1.2rem;
+  height: 1.2rem;
+  margin: 0.15rem 0 0;
+}
+
+/* Where a clip is on its way */
+
+.processing {
+  display: grid;
+  gap: 1rem;
+}
+
+.stages {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+  max-width: 44rem;
+  list-style: none;
+}
+
+.stages li {
+  padding-top: 0.5rem;
+  border-top: 3px solid var(--line);
+  color: var(--ink-soft);
+}
+
+.stages [data-state='done'] {
+  border-color: var(--ink);
+  color: var(--ink);
+}
+
+.stages [data-state='now'] {
+  border-image: repeating-linear-gradient(90deg, var(--ink) 0 6px, transparent 6px 12px) 3;
+  color: var(--ink);
+}
+
+/* Lists of clips */
+
+.clip-list {
+  display: grid;
+  margin-top: 1.5rem;
+  list-style: none;
+}
+
+.clip-list > li {
+  display: grid;
+  grid-template-columns: 6rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.5rem 1.25rem;
+  padding-block: 0.9rem;
+  border-top: 1px solid var(--line);
+}
+
+.clip-picture {
+  width: 6rem;
+  height: 6rem;
+  object-fit: contain;
+  border-radius: 4px;
+  background: var(--well);
+}
+
+.clip-name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.clip-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: end;
+  gap: 0.5rem 1rem;
+}
+
+/* A clip next to its movement in boxes */
+
+.clip-result .player {
+  --label: #c9c9cf;
+}
+
+.clip-result > .panel-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.25rem;
+}
+
+.clip-list .clip-result {
+  grid-column: 1 / -1;
+}
+
+.clip-result header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.clip-result > .panel-body > button {
+  justify-self: start;
+}
+
+.clip-result .player {
+  grid-area: auto;
+  position: static;
+}
+
+/* Both screens keep the shape of the clip and sit against each other. */
+.screens {
+  display: flex;
+  justify-content: center;
+  gap: 1px;
+  border: 1px solid var(--line);
+  border-bottom: 0;
+  background: var(--line);
+}
+
+.screens > * {
+  flex: 1 1 0;
+  min-width: 0;
+  height: min(60vh, 40rem, calc(50vw / var(--shape)));
+}
+
+.clip-result .screens video {
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  object-fit: contain;
+}
+
+.clip-result .player-screen {
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+}
+
+.box-version {
+  display: block;
+  background: var(--well);
+}
+
+/* A single frame would be too narrow to see or click. */
+.clip-result .track {
+  height: 2rem;
+}
+
+.clip-result .block {
+  min-width: 0.5rem;
+  padding: 0 0.15rem;
+  background: var(--label);
+  color: var(--on-light);
+  font-size: 0.8rem;
+  text-align: center;
+}
+
+.clip-result .block[aria-current] {
+  box-shadow: inset 0 -4px 0 var(--on-light);
+}
+
+.result-details {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 1.5rem clamp(1.5rem, 3vw, 3rem);
+}
+
+.findings {
+  max-height: 34rem;
+  overflow-y: auto;
+}
+
+.findings h3 .text-button {
+  font: inherit;
+}
+
+.findings h3 .text-button[aria-pressed='true'] {
+  text-decoration-color: currentColor;
+  text-decoration-thickness: 3px;
+}
+
+.keyframes {
+  display: grid;
+  justify-items: start;
+  gap: 0.75rem;
+}
+
+.keyframes input {
+  width: 7rem;
+  min-height: 2.5rem;
+  padding: 0 0.6rem;
+  border: 1px solid var(--edge);
+  border-radius: var(--corner);
+  background: var(--field);
+  color: var(--ink);
+  font-family: var(--mono);
+}
+
+.keyframe-table {
+  width: 100%;
+  max-height: 20rem;
+  overflow: auto;
+}
+
+.keyframe-table table {
+  width: 100%;
+  border-collapse: collapse;
+  font: 0.85rem var(--mono);
+}
+
+.keyframe-table th,
+.keyframe-table td {
+  padding: 0.3rem 0.4rem;
+  border-bottom: 1px solid var(--line);
+  font-weight: 400;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.keyframe-table thead th {
+  position: sticky;
+  top: 0;
+  background: var(--panel);
+  color: var(--ink-soft);
+}
+
+.keyframe-table tr[aria-current] {
+  background: var(--ink);
+  color: var(--on-light);
+}
+
+@media (max-width: 56rem) {
+  .upload-panel > .panel-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 48rem) {
+  .result-details {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .clip-list > li {
+    grid-template-columns: 6rem minmax(0, 1fr);
+  }
+
+  .clip-actions {
+    grid-column: 2;
+    justify-content: start;
+  }
+
+  .screens[data-wide] {
+    flex-direction: column;
+  }
+
+  .screens[data-wide] > * {
+    flex: none;
+    height: auto;
+    aspect-ratio: var(--shape);
+  }
+
+  .stages {
+    font-size: 0.9rem;
+  }
+}

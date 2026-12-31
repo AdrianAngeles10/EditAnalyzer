@@ -1,4 +1,5 @@
-import type { FormEvent } from 'react';
+import { useRef, type FormEvent } from 'react';
+import { useShortcut } from '../lib/use-shortcut';
 
 interface Props {
   query: string;
@@ -6,6 +7,8 @@ interface Props {
 }
 
 export function SearchForm({ query, onSearch }: Props) {
+  const box = useRef<HTMLInputElement>(null);
+  useShortcut('/', () => box.current?.focus());
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     onSearch(String(new FormData(event.currentTarget).get('q')).trim());
@@ -17,6 +20,7 @@ export function SearchForm({ query, onSearch }: Props) {
       {/* A new key refills the box when the search changes through a link or the back button. */}
       <input
         key={query}
+        ref={box}
         id="search"
         name="q"
         type="search"

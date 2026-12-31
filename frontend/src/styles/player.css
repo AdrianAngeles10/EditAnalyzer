@@ -1,0 +1,192 @@
+.player {
+  grid-area: player;
+  align-self: start;
+  position: sticky;
+  top: 4.5rem;
+  min-width: 0;
+}
+
+.player-screen {
+  position: relative;
+  display: grid;
+  place-items: center;
+  background: var(--well);
+}
+
+.player-screen:focus-visible {
+  outline-offset: -2px;
+}
+
+.player-screen video {
+  display: block;
+  max-width: 100%;
+  width: auto;
+  height: auto;
+  max-height: min(64vh, 46rem);
+  cursor: pointer;
+}
+
+.player-error {
+  position: absolute;
+  inset: auto 0 0;
+  padding: 1rem;
+  background: var(--raised);
+  color: var(--error);
+}
+
+.timeline {
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  background: var(--well);
+}
+
+.timeline-length {
+  /* Keeps the playhead's arrow inside at both ends. */
+  overflow: hidden;
+}
+
+.scrubber {
+  display: block;
+  width: 100%;
+  height: 1.75rem;
+  margin: 0;
+  appearance: none;
+  background: repeating-linear-gradient(90deg, #6d6d76 0 1px, transparent 1px 10%) bottom / 100% 40% no-repeat;
+  cursor: ew-resize;
+}
+
+/* The playhead below is the visible marker, so the thumb is only a grab area. */
+.scrubber::-webkit-slider-thumb {
+  appearance: none;
+  width: 1px;
+  height: 1.75rem;
+  background: transparent;
+}
+
+.scrubber::-moz-range-thumb {
+  width: 1px;
+  height: 1.75rem;
+  border: 0;
+  background: transparent;
+}
+
+.scrubber:focus-visible {
+  outline-offset: -3px;
+}
+
+.tracks {
+  position: relative;
+  display: grid;
+  gap: 3px;
+  min-height: 3rem;
+  padding-block: 4px;
+}
+
+.track {
+  position: relative;
+  height: 3rem;
+}
+
+.block {
+  position: absolute;
+  inset-block: 0;
+  min-height: 0;
+  padding: 0 0.5rem;
+  overflow: hidden;
+  border: 1px solid var(--well);
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--label) 45%, var(--well));
+  color: #fff;
+  font: 600 1rem var(--mono);
+  text-align: left;
+}
+
+.block[aria-current] {
+  background: var(--label);
+  color: var(--on-light);
+}
+
+.block:focus-visible {
+  z-index: 1;
+  outline-offset: -3px;
+}
+
+.playhead {
+  position: absolute;
+  inset-block: -1.75rem 0;
+  width: 2px;
+  margin-left: -1px;
+  background: #fff;
+  pointer-events: none;
+}
+
+.playhead::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -6px;
+  border: 7px solid transparent;
+  border-top: 10px solid #fff;
+  border-bottom: 0;
+}
+
+.mark {
+  position: absolute;
+  inset-block: 6px;
+  z-index: 1;
+  min-height: 0;
+  padding: 0 0.6rem;
+  border: 0;
+  border-left: 3px solid #fff;
+  border-radius: 0;
+  background: var(--label);
+  color: var(--on-light);
+  font-size: 0.9rem;
+  white-space: nowrap;
+}
+
+.mark[data-side='left'] {
+  border-right: 3px solid #fff;
+  border-left: 0;
+  transform: translateX(-100%);
+}
+
+.transport {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.25rem;
+  padding-top: 0.75rem;
+}
+
+.transport-group {
+  display: flex;
+  gap: 0.4rem;
+}
+
+.play {
+  min-width: 5.5rem;
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--on-light);
+  font-weight: 600;
+}
+
+.readout {
+  margin-left: auto;
+  font: 0.9rem var(--mono);
+}
+
+@media (max-width: 56rem) {
+  .player {
+    position: static;
+  }
+
+  .player-screen video {
+    max-height: 58vh;
+  }
+
+  .readout {
+    margin-left: 0;
+  }
+}
