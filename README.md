@@ -4,7 +4,7 @@ Look up how a video editing effect is done, even when you don't know its name.
 
 In development. Browsing, search, the frame-by-frame player, accounts,
 saved effects, clip uploads, writing effects, the question board, reports, the
-admin page and recognizing effects in uploaded clips work, using placeholder effects.
+admin page and showing how an uploaded clip moves work, using placeholder effects.
 
 ## Run it
 
@@ -105,6 +105,9 @@ After changing code in `backend/`, run `docker compose up -d --build --wait` to 
 After a clip is processed, the worker looks for cuts, one-framers, flashes, shakes, zooms, slides and
 spins. It measures how the picture changes and moves from frame to frame. It cannot tell which
 software or settings were used, and it does not recognize overlays, text or color effects.
+
+The website plays the same movement with plain boxes next to the clip, and copies it as keyframes that
+can be pasted onto a layer in After Effects.
 
 To measure how often it is right, make the test clips and score them on Linux with FFmpeg:
 
