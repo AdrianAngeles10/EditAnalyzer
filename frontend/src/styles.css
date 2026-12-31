@@ -1139,7 +1139,13 @@ button.danger {
 }
 
 .timeline {
+  overflow-x: auto;
   background: var(--ink);
+}
+
+.timeline-length {
+  /* Keeps the playhead's arrow inside at both ends. */
+  overflow: hidden;
 }
 
 .scrubber {

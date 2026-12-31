@@ -132,10 +132,13 @@ export function EffectPlayer({
     if (video.current) video.current.playbackRate = next;
   };
 
-  const selectStep = (step: Step) => {
-    onSelect?.(step.position);
-    showFrame(stepFrames(clip, step).first);
-  };
+  const selectStep = useCallback(
+    (step: Step) => {
+      onSelect?.(step.position);
+      showFrame(stepFrames(clip, step).first);
+    },
+    [clip, onSelect, showFrame],
+  );
 
   const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
     if (event.ctrlKey || event.metaKey || event.altKey) return;

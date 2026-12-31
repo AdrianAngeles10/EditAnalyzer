@@ -275,7 +275,7 @@ it('explains a failed clip and only offers a retry when it can help', async () =
     clip({ id: 'a', fileName: 'long.mp4', status: 'FAILED', problem: 'TOO_LONG' }),
     clip({ id: 'b', fileName: 'unlucky.mp4', status: 'FAILED', problem: 'TEMPORARY' }),
   );
-  expect(await screen.findByText(/longer than 15 seconds/)).toBeInTheDocument();
+  expect(await screen.findByText(/longer than 60 seconds/)).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Try again: unlucky.mp4' })).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Try again: long.mp4' })).not.toBeInTheDocument();
 });
@@ -283,11 +283,11 @@ it('explains a failed clip and only offers a retry when it can help', async () =
 it('refuses a file that is too big before uploading it', async () => {
   openClips();
   const file = new File(['x'], 'huge.mp4', { type: 'video/mp4' });
-  Object.defineProperty(file, 'size', { value: 51 * 1024 * 1024 });
+  Object.defineProperty(file, 'size', { value: 201 * 1024 * 1024 });
   await userEvent.upload(await screen.findByLabelText(/Upload a clip/), file);
   // jsdom does not count this file as chosen and would block the button, so submit the form itself.
   fireEvent.submit(screen.getByRole('button', { name: 'Upload clip' }).closest('form')!);
-  expect(await screen.findByRole('alert')).toHaveTextContent('bigger than 50 MB');
+  expect(await screen.findByRole('alert')).toHaveTextContent('bigger than 200 MB');
   expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'POST')).toBe(false);
 });
 
@@ -611,4 +611,16 @@ it('shows two cards as two boxes, each with its own turn', async () => {
   await userEvent.click(screen.getByRole('button', { name: 'Picture 2' }));
   expect(screen.getByRole('row', { name: /^0 216 px 0 px 20% 0° -40° 5°/ })).toBeInTheDocument();
   expect(screen.getByText(/make your layer 1080 × 2160 pixels/)).toBeInTheDocument();
+});
+
+it('gives a long clip a wider timeline and only draws a part of its keyframes', async () => {
+  answer('GET', '/api/media/c1/analysis', () =>
+    json({ findings: [], track: Array(1800).fill([0, 0, 1, 0, 1]), cards: [] }),
+  );
+  openClip({ analysis: 'DONE', clip: { ...detail.clip, durationMs: 60_000, previewUrl: '/p.mp4' } });
+  expect(await screen.findByText('Showing frames 0 to 179. Copying takes all 1800.')).toBeInTheDocument();
+  const scrubber = screen.getByLabelText('Position in the clip');
+  expect(scrubber.parentElement).toHaveStyle({ width: '400%' });
+  fireEvent.change(scrubber, { target: { value: '900' } });
+  expect(screen.getByText('Showing frames 840 to 1019. Copying takes all 1800.')).toBeInTheDocument();
 });

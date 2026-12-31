@@ -2,9 +2,11 @@ import { useMemo, useState } from 'react';
 import type { Clip, ClipAnalysis, Finding } from '../api/types';
 import { FINDINGS } from '../lib/findings';
 import { stepFrames } from '../lib/frames';
-import { cardShape, cardsIn, copyRange, fixed, isMovement, toAfterEffects, toCardKeyframes, toKeyframes } from '../lib/movement';
+import { cardShape, cardsIn, copyRange, fixed, isMovement, toAfterEffects, toCardKeyframes, toKeyframes, type Keyframe } from '../lib/movement';
 
 const MAX_WIDTH = 8192;
+const PAGE = 60;
+const MAX_ROWS = PAGE * 3;
 
 interface Props {
   clip: Clip;
@@ -18,7 +20,7 @@ interface Props {
 /** The movement as numbers, ready to paste into After Effects. */
 export function KeyframePanel({ clip, analysis, finding, onWholeClip, frame }: Props) {
   const [width, setWidth] = useState(clip.width > clip.height ? 1920 : 1080);
-  const [copied, setCopied] = useState<{ text: string; worked: boolean } | null>(null);
+  const [copied, setCopied] = useState<{ keyframes: Keyframe[]; worked: boolean } | null>(null);
   const range = useMemo(() => copyRange(clip, analysis, finding), [clip, analysis, finding]);
   const validWidth = Number.isInteger(width) && width >= 16 && width <= MAX_WIDTH;
   const [picked, setPicked] = useState(0);
@@ -47,15 +49,20 @@ export function KeyframePanel({ clip, analysis, finding, onWholeClip, frame }: P
     );
   }
 
-  const text = toAfterEffects(keyframes, clip, width);
-  const copy = () =>
+  const copy = () => {
+    const text = toAfterEffects(keyframes, clip, width);
     // Not there at all on a page without HTTPS, which counts as blocked too.
-    Promise.resolve()
+    void Promise.resolve()
       .then(() => navigator.clipboard.writeText(text))
       .then(
-        () => setCopied({ text, worked: true }),
-        () => setCopied({ text, worked: false }),
+        () => setCopied({ keyframes, worked: true }),
+        () => setCopied({ keyframes, worked: false }),
       );
+  };
+  // The part around the frame on screen. A minute has thousands of rows.
+  const at = keyframes.findIndex((keyframe) => keyframe.frame >= frame);
+  const from = keyframes.length <= MAX_ROWS ? 0 : Math.max(0, Math.floor((at < 0 ? keyframes.length : at) / PAGE) * PAGE - PAGE);
+  const rows = keyframes.slice(from, from + MAX_ROWS);
 
   return (
     <section className="keyframes" aria-label="Keyframes">
@@ -90,7 +97,7 @@ export function KeyframePanel({ clip, analysis, finding, onWholeClip, frame }: P
         Copy keyframes for After Effects
       </button>
       <p role="status">
-        {copied?.text === text &&
+        {copied?.keyframes === keyframes &&
           (copied.worked
             ? 'Copied. In After Effects, click your layer, go to the frame where it should start and paste.'
             : 'Your browser blocked copying. Allow it for this site and try again.')}
@@ -102,6 +109,11 @@ export function KeyframePanel({ clip, analysis, finding, onWholeClip, frame }: P
             )} pixels and turn on its 3D switch.`
           : 'Your layer should have the same shape as the clip and fill the composition.'}
       </p>
+      {rows.length < keyframes.length && (
+        <p className="byline">
+          Showing frames {rows[0]?.frame} to {rows.at(-1)?.frame}. Copying takes all {keyframes.length}.
+        </p>
+      )}
       <div className="keyframe-table" tabIndex={0} role="group" aria-label="Keyframe numbers">
         <table>
           <thead>
@@ -116,7 +128,7 @@ export function KeyframePanel({ clip, analysis, finding, onWholeClip, frame }: P
             </tr>
           </thead>
           <tbody>
-            {keyframes.map((keyframe) => (
+            {rows.map((keyframe) => (
               <tr key={keyframe.frame} aria-current={keyframe.frame === frame ? 'step' : undefined}>
                 <th scope="row">
                   {keyframe.frame}
