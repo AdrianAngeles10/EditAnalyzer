@@ -363,10 +363,20 @@ class Edit:
             picture = cv2.addWeighted(white, self.white[f], picture, 1 - self.white[f], 0)
         return picture
 
+    def truth(self):
+        """Where the picture really is in each frame, as parts of the width, to check the measuring."""
+        return {
+            "motion": [
+                [round(x / W, 5), round(y / W, 5), round(scale, 5), round(angle, 5)]
+                for x, y, scale, angle in map(self.where, range(self.count))
+            ]
+        }
+
     def save(self, folder):
         path = folder / f"{self.name}.mp4"
+        height, width = self.frame(0).shape[:2]
         command = (
-            f"ffmpeg -v error -y -f rawvideo -pix_fmt rgb24 -s {W}x{H} -r {self.fps} -i - "
+            f"ffmpeg -v error -y -f rawvideo -pix_fmt rgb24 -s {width}x{height} -r {self.fps} -i - "
             "-c:v libx264 -preset veryfast -crf 26 -pix_fmt yuv420p -movflags +faststart"
         ).split()
         writer = subprocess.Popen([*command, str(path)], stdin=subprocess.PIPE)
@@ -376,12 +386,7 @@ class Edit:
         if writer.wait() != 0:
             raise SystemExit(f"FFmpeg could not write {path}")
         self.labels.sort(key=lambda item: (item["startMs"], item["type"]))
-        # Where the picture really is in each frame, as parts of the width, to check the measuring.
-        motion = [
-            [round(x / W, 5), round(y / W, 5), round(scale, 5), round(angle, 5)]
-            for x, y, scale, angle in map(self.where, range(self.count))
-        ]
-        return {"file": path.name, "effects": self.labels, "motion": motion}
+        return {"file": path.name, "effects": self.labels, **self.truth()}
 
 
 def spin(edit, start, length, turn):
@@ -555,7 +560,135 @@ def plain(name, rng):
     return edit
 
 
-STYLES = [jugg, flow, mograph, typography, candy, overlay, plain]
+CARD_W, CARD_H = 960, 840
+
+
+class CardEdit(Edit):
+    """Pictures that hang in the dark like cards and turn in 3D, as After Effects does with 3D layers."""
+
+    def __init__(self, name, fps, seconds, rng):
+        super().__init__(name, fps, seconds, rng)
+        self.cards, self.black = [], set()
+
+    def corners(self, card, f):
+        x, y, scale, rx, ry, rz = card["pose"](f)
+        (sa, ca), (sb, cb), (sc, cc) = [(math.sin(v), math.cos(v)) for v in (rx, ry, rz)]
+        turn = (
+            np.array([[1, 0, 0], [0, ca, -sa], [0, sa, ca]])
+            @ np.array([[cb, 0, sb], [0, 1, 0], [-sb, 0, cb]])
+            @ np.array([[cc, -sc, 0], [sc, cc, 0], [0, 0, 1]])
+        )
+        zoom = CARD_W * 50 / 36  # The default camera of After Effects.
+        width, height = scale * CARD_W, scale * CARD_W * card["shape"]
+        points = []
+        for u, v in ((-0.5, -0.5), (0.5, -0.5), (0.5, 0.5), (-0.5, 0.5)):
+            px, py, pz = turn @ (u * width, v * height, 0) + (x, y, 0)
+            points.append((zoom * px / (zoom + pz), zoom * py / (zoom + pz)))
+        return points
+
+    def visible(self, f):
+        return [] if f in self.black else [card for card in self.cards if card["start"] <= f < card["end"]]
+
+    def frame(self, f):
+        picture = np.zeros((CARD_H, CARD_W, 3), np.uint8)
+        for card in self.visible(f):
+            art = card["art"]
+            h, w = art.shape[:2]
+            total = np.zeros((CARD_H, CARD_W, 4), np.float32)
+            layer = np.dstack([art, np.full((h, w), 255, np.uint8)])
+            for part in (-0.25, 0, 0.25):  # A little motion blur.
+                to = np.float32(self.corners(card, max(card["start"], f + part))) + (CARD_W / 2, CARD_H / 2)
+                place = cv2.getPerspectiveTransform(np.float32([(0, 0), (w, 0), (w, h), (0, h)]), np.float32(to))
+                total += cv2.warpPerspective(layer, place, (CARD_W, CARD_H), flags=cv2.INTER_AREA) / 3
+            cover = total[:, :, 3:] / 255
+            picture = np.uint8(np.clip(picture * (1 - cover) + total[:, :, :3], 0, 255))
+        return picture
+
+    def truth(self):
+        return {
+            "cards": [
+                [
+                    {
+                        "corners": [round(v / CARD_W, 5) for point in self.corners(card, f) for v in point],
+                        "turn": [round(math.degrees(v), 3) for v in card["pose"](f)[3:]],
+                    }
+                    for card in self.visible(f)
+                ]
+                for f in range(self.count)
+            ]
+        }
+
+
+def cards(name, rng):
+    edit = CardEdit(name, 30, 9, rng)
+    start = 0
+
+    def add(start, end, x, y, scale, shape, enter, leave, zoom):
+        art = make_art(rng, rng.choice(["dusk", "fire", "night", "sea", "forest"]), (shapes, city, hills))
+        cut = int(ART_W * shape)
+        art = art[ART_H - cut : ART_H] if cut < ART_H else art
+        light = rng.uniform(0.12, 0.8)
+        art = np.uint8(np.minimum(art * light + rng.uniform(3, 6), 255))
+        rest = [math.radians(rng.uniform(-a, a)) for a in (6, 14, 14)]
+        drift = [math.radians(rng.uniform(-0.12, 0.12)) for _ in range(3)]
+        long = rng.randint(5, 8)
+
+        def pose(f):
+            into = 1 - ease_out((f - start) / long)
+            out = max(0, (f - (end - long)) / long) ** 2 if leave else 0
+            rx, ry, rz = [r + d * (f - start) for r, d in zip(rest, drift)]
+            return x, y, scale * (1 - zoom * into), rx, ry + enter * into + leave * out, rz
+
+        edit.cards.append({"start": start, "end": end, "art": art, "shape": shape, "pose": pose})
+        if zoom:
+            edit.label("ZOOM", start, start + long)
+        if enter:
+            edit.label("TURN", start, start + long)
+        if leave:
+            edit.label("TURN", end - long, end)
+
+    while start < edit.count - 20:
+        end = min(edit.count, start + rng.randint(26, 40))
+        swing = lambda: math.radians(rng.choice((-1, 1)) * rng.uniform(45, 75))
+        kind = rng.choice(("one", "one", "side", "stack"))
+        if start > 0:
+            edit.label("CUT", start, start + 1)
+        if kind == "one":
+            leave = swing() if rng.random() < 0.5 else 0
+            zoom = rng.uniform(0.25, 0.4) if rng.random() < 0.4 else 0
+            enter = 0 if zoom else swing()
+            add(start, end, rng.uniform(-60, 60), rng.uniform(-40, 40), rng.uniform(0.4, 0.7), rng.uniform(0.8, 1.0), enter, leave, zoom)
+        else:
+            gap, both = rng.uniform(0, 24), []
+            for side in (-1, 1):
+                size = rng.uniform(0.24, 0.28) if kind == "side" else 0.42
+                shape = rng.uniform(1.4, 1.7) if kind == "side" else 0.85
+                away = side * ((size * CARD_W if kind == "side" else size * CARD_W * shape) / 2 + gap / 2 + 14)
+                both.append((away, 0, size, shape) if kind == "side" else (0, away, size, shape))
+            enter = swing() if rng.random() < 0.6 else 0
+            mark = len(edit.labels)
+            for x, y, size, shape in both:
+                add(start, end, x, y, size, shape, enter, 0, 0)
+            if enter:
+                edit.labels.pop(mark)  # Both turn together, so it counts once.
+            edit.label("PAIR", start, end)
+        if rng.random() < 0.5:
+            at = start + rng.randint(13, end - start - 9)
+            length = rng.randint(1, 2)
+            edit.black.update(range(at, at + length))
+            edit.label("BLACK", at, at + length)
+        start = end
+        if rng.random() < 0.5 and start < edit.count - 25:
+            length = rng.randint(1, 3)
+            edit.black.update(range(start, start + length))
+            edit.label("BLACK", start, start + length)
+            start += length
+    if start < edit.count:
+        edit.count = start
+    return edit
+
+
+STYLES = [jugg, flow, mograph, typography, candy, overlay, plain, cards]
 
 
 def main():
