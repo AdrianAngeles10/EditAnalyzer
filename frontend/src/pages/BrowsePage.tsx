@@ -3,11 +3,15 @@ import { Link, useSearchParams } from 'react-router';
 import { fetchEffects, fetchSoftware } from '../api/client';
 import { DIFFICULTIES, EFFECT_TYPES } from '../api/types';
 import { EffectCardLink } from '../components/EffectCardLink';
+import { ClipResult } from '../components/ClipResult';
 import { Message } from '../components/Message';
 import { Pager } from '../components/Pager';
 import { SearchForm } from '../components/SearchForm';
+import { UploadForm } from '../components/UploadForm';
 import { DIFFICULTY_LABELS, TYPE_LABELS } from '../lib/labels';
+import { loginPath } from '../lib/navigation';
 import { readPage } from '../lib/page';
+import { useUser } from '../lib/user';
 
 export function BrowsePage() {
   // Filters live in the address bar, so a filtered list can be shared and the back button works.
@@ -16,7 +20,9 @@ export function BrowsePage() {
   const software = params.get('software') ?? '';
   const difficulty = params.get('difficulty') ?? '';
   const type = params.get('type') ?? '';
+  const clip = params.get('clip');
   const page = readPage(params);
+  const user = useUser();
   const filtered = Boolean(q || software || difficulty || type);
 
   const programs = useQuery({ queryKey: ['software'], queryFn: ({ signal }) => fetchSoftware(signal) });
@@ -31,15 +37,30 @@ export function BrowsePage() {
       const next = new URLSearchParams(current);
       if (value) next.set(key, value);
       else next.delete(key);
-      if (key !== 'page') next.delete('page');
+      if (key !== 'page' && key !== 'clip') next.delete('page');
       return next;
-    });
+    }, { preventScrollReset: key === 'clip' });
   };
 
   return (
     <>
       <title>{q ? `${q} | EditorAnalyzer` : 'Effects | EditorAnalyzer'}</title>
       <h1>Find the effect you saw</h1>
+
+      <section className="upload-panel" aria-labelledby="upload-title">
+        <h2 id="upload-title">Have the edit? See how it moves</h2>
+        <p>
+          Upload it to find its shakes, zooms, cuts and one-framers. The same movement plays next to it with plain
+          boxes, and you can copy it into After Effects.
+        </p>
+        {user && <UploadForm onUploaded={({ id }) => change('clip', id)} />}
+        {user === null && (
+          <Link className="button-link" to={loginPath('/')}>
+            Log in to upload an edit
+          </Link>
+        )}
+      </section>
+      {user && clip && <ClipResult key={clip} id={clip} onClose={() => change('clip', '')} />}
 
       <SearchForm query={q} onSearch={(text) => change('q', text)} />
 
@@ -124,7 +145,7 @@ export function BrowsePage() {
             </>
           )}
           {(filtered || page > 1) && (
-            <button type="button" onClick={() => setParams({})}>
+            <button type="button" onClick={() => setParams(clip ? { clip } : {})}>
               Show all effects
             </button>
           )}

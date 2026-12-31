@@ -2,7 +2,7 @@ import type {
   EffectDetail,
   EffectDraft,
   EffectPage,
-  Finding,
+  ClipAnalysis,
   OwnEffect,
   OwnEffectSummary,
   PendingEffect,
@@ -110,8 +110,7 @@ export const fetchClips = async (signal?: AbortSignal) =>
 
 export const fetchUpload = (id: string, signal?: AbortSignal) => get<Upload>(`/media/${encodeURIComponent(id)}`, signal);
 
-export const fetchFindings = async (id: string, signal?: AbortSignal) =>
-  (await get<{ items: Finding[] }>(`/media/${id}/findings`, signal)).items;
+export const fetchAnalysis = (id: string, signal?: AbortSignal) => get<ClipAnalysis>(`/media/${id}/analysis`, signal);
 
 export const analyzeClip = (id: string) => send<Upload>('POST', `/media/${id}/analyze`);
 

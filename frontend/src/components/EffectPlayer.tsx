@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
 import type { Clip, Step } from '../api/types';
 import { clampFrame, formatTime, frameAt, frameCount, frameOfMs, seekTime, stepFrames } from '../lib/frames';
 import { Timeline } from './Timeline';
@@ -23,6 +23,8 @@ interface Props {
   tags?: string[];
   /** Shows this moment. A new object jumps there again. */
   jump?: { ms: number } | null;
+  /** Something to show next to the video that follows its frames. */
+  beside?: (frame: number) => ReactNode;
 }
 
 const NO_STEPS: Step[] = [];
@@ -38,6 +40,7 @@ export function EffectPlayer({
   markMs,
   tags,
   jump,
+  beside,
 }: Props) {
   const video = useRef<HTMLVideoElement>(null);
   // The frame we last asked for. Seeking takes a moment, so fast key presses count from here.
@@ -146,32 +149,39 @@ export function EffectPlayer({
 
   return (
     <section className="player" aria-label={`${title} player`} onKeyDown={onKeyDown}>
-      <div className="player-screen" tabIndex={0} aria-label="Video. Space plays, arrow keys step.">
-        <video
-          ref={video}
-          src={clip.playbackUrl}
-          poster={clip.posterUrl}
-          width={clip.width}
-          height={clip.height}
-          muted
-          playsInline
-          preload="auto"
-          loop={loop === 'clip'}
-          onClick={togglePlay}
-          onPlay={() => setPlaying(true)}
-          onPause={() => setPlaying(false)}
-          onLoadedMetadata={(event) => {
-            event.currentTarget.playbackRate = speed;
-            // Replaces the poster with the real frame, so the picture matches the frame number.
-            showFrame(target.current);
-          }}
-          onError={() => setFailed(true)}
-        />
-        {failed && (
-          <p className="player-error" role="alert">
-            This clip did not load. Check your connection and reload the page.
-          </p>
-        )}
+      <div
+        className={beside ? 'screens' : undefined}
+        data-wide={clip.width > clip.height || undefined}
+        style={{ '--shape': clip.width / clip.height } as CSSProperties}
+      >
+        <div className="player-screen" tabIndex={0} aria-label="Video. Space plays, arrow keys step.">
+          <video
+            ref={video}
+            src={clip.playbackUrl}
+            poster={clip.posterUrl}
+            width={clip.width}
+            height={clip.height}
+            muted
+            playsInline
+            preload="auto"
+            loop={loop === 'clip'}
+            onClick={togglePlay}
+            onPlay={() => setPlaying(true)}
+            onPause={() => setPlaying(false)}
+            onLoadedMetadata={(event) => {
+              event.currentTarget.playbackRate = speed;
+              // Replaces the poster with the real frame, so the picture matches the frame number.
+              showFrame(target.current);
+            }}
+            onError={() => setFailed(true)}
+          />
+          {failed && (
+            <p className="player-error" role="alert">
+              This clip did not load. Check your connection and reload the page.
+            </p>
+          )}
+        </div>
+        {beside?.(frame)}
       </div>
 
       <Timeline

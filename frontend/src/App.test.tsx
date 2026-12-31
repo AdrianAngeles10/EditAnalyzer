@@ -540,7 +540,7 @@ it('shows the author what an admin asked to change', async () => {
 function openClip(change: Partial<Upload>) {
   answer('GET', '/api/auth/me', () => json({ user: sam }));
   answer('GET', '/api/media/c1', () => json(clip({ clip: { ...detail.clip, previewUrl: '/p.mp4' }, ...change })));
-  return open('/my-clips/c1');
+  return open('/?clip=c1');
 }
 
 it('shows what was found in a clip, jumps to it and filters by kind', async () => {
@@ -549,11 +549,17 @@ it('shows what was found in a clip, jumps to it and filters by kind', async () =
     { type: 'SHAKE', startMs: 1000, endMs: 1500 },
     { type: 'ONE_FRAMER', startMs: 2000, endMs: 2033 },
   ];
-  answer('GET', '/api/media/c1/findings', () => json({ items }));
+  const track = Array.from({ length: 90 }, (_, i) => (i >= 30 && i < 45 ? [0.1, -0.05, 1.2, 0, 1] : [0, 0, 1, 0, 1]));
+  answer('GET', '/api/media/c1/analysis', () => json({ findings: items, track }));
   openClip({ analysis: 'DONE' });
   await userEvent.click(await screen.findByRole('button', { name: 'Shake at 1.00s' }));
   expect(screen.getByText(/^Frame 30 of 89/)).toBeInTheDocument();
   expect(screen.getAllByRole('link', { name: 'See how it is done' })[0]).toHaveAttribute('href', '/?q=shake');
+  // The boxes follow the video, and the numbers are for the chosen effect.
+  const boxes = screen.getByRole('img', { name: 'The same movement with plain boxes' });
+  expect(boxes.querySelector('[data-scene="shot-1"]')).toHaveAttribute('transform', 'translate(100 -50) rotate(0) scale(1.2)');
+  expect(screen.getByRole('heading', { name: 'Shake, frames 29 to 45' })).toBeInTheDocument();
+  expect(screen.getByRole('row', { name: /^30 108 px -54 px 120% 0°/ })).toHaveAttribute('aria-current', 'step');
 
   await userEvent.click(screen.getByRole('button', { name: 'One-framers (1)' }));
   expect(screen.queryByRole('button', { name: 'Shake at 1.00s' })).not.toBeInTheDocument();
@@ -565,4 +571,27 @@ it('offers to look for effects in a clip from before', async () => {
   openClip({ analysis: 'NONE' });
   await userEvent.click(await screen.findByRole('button', { name: 'Find effects' }));
   expect(await screen.findByText(/Looking for effects/)).toBeInTheDocument();
+});
+
+it('copies the movement for After Effects', async () => {
+  const visitor = userEvent.setup();
+  answer('GET', '/api/media/c1/analysis', () => json({ findings: [], track: Array(90).fill([0.1, 0, 1, 0, 1]) }));
+  openClip({ analysis: 'DONE' });
+  await visitor.click(await screen.findByRole('button', { name: 'Copy keyframes for After Effects' }));
+  expect(await screen.findByText(/^Copied/)).toBeInTheDocument();
+  expect(await navigator.clipboard.readText()).toContain('\t0\t648\t960\t0\n');
+});
+
+it('shows the result of an upload on the same page', async () => {
+  answer('GET', '/api/media/c1/analysis', () => json({ findings: [], track: [] }));
+  const router = openClip({ analysis: 'WAITING' });
+  expect(await screen.findByText(/Looking for effects/)).toBeInTheDocument();
+  expect(screen.getByLabelText('Describe what you see')).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Close' }));
+  expect(router.state.location.search).toBe('');
+});
+
+it('asks visitors to log in before uploading', async () => {
+  open('/');
+  expect(await screen.findByRole('link', { name: 'Log in to upload an edit' })).toHaveAttribute('href', '/login?next=%2F');
 });

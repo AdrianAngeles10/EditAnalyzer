@@ -1,16 +1,20 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Link, Navigate } from 'react-router';
-import { ApiError, deleteUpload, fetchClips, retryUpload, uploadFile } from '../api/client';
+import { Navigate, useSearchParams } from 'react-router';
+import { ApiError, deleteUpload, fetchClips, retryUpload } from '../api/client';
 import type { Upload } from '../api/types';
+import { ClipResult } from '../components/ClipResult';
 import { EffectPreview } from '../components/EffectPreview';
 import { Message } from '../components/Message';
+import { UploadForm } from '../components/UploadForm';
 import { loginPath } from '../lib/navigation';
-import { CLIPS_KEY, inProgress, MAX_MB, problemText, STATUS_LABELS, tooBig } from '../lib/uploads';
+import { CLIPS_KEY, inProgress, problemText, STATUS_LABELS } from '../lib/uploads';
 import { useUser } from '../lib/user';
 
 export function MyClipsPage() {
   const user = useUser();
+  const [params, setParams] = useSearchParams();
+  const opened = params.get('clip');
+  const open = (id: string | null) => setParams(id ? { clip: id } : {}, { preventScrollReset: true });
   const clips = useQuery({
     queryKey: CLIPS_KEY,
     queryFn: ({ signal }) => fetchClips(signal),
@@ -26,7 +30,7 @@ export function MyClipsPage() {
     <>
       <title>My clips | EditorAnalyzer</title>
       <h1>My clips</h1>
-      <UploadForm />
+      <UploadForm onUploaded={({ id }) => open(id)} />
 
       {clips.isPending && <p role="status">Loading your clips</p>}
       {clips.isError && !clips.data && (
@@ -40,7 +44,12 @@ export function MyClipsPage() {
       {clips.data && clips.data.length > 0 && (
         <ul className="clip-list">
           {clips.data.map((clip) => (
-            <ClipRow key={clip.id} clip={clip} />
+            <ClipRow
+              key={clip.id}
+              clip={clip}
+              opened={clip.id === opened}
+              onToggle={() => open(clip.id === opened ? null : clip.id)}
+            />
           ))}
         </ul>
       )}
@@ -48,85 +57,14 @@ export function MyClipsPage() {
   );
 }
 
-function UploadForm() {
-  const client = useQueryClient();
-  const form = useRef<HTMLFormElement>(null);
-  const input = useRef<HTMLInputElement>(null);
-  const cancel = useRef<AbortController>(null);
-  const [progress, setProgress] = useState(0);
-
-  const upload = useMutation({
-    mutationFn: (file: File) => {
-      setProgress(0);
-      cancel.current = new AbortController();
-      return uploadFile('CLIP', file, cancel.current.signal, setProgress);
-    },
-    onSuccess: () => {
-      form.current?.reset();
-      return client.invalidateQueries({ queryKey: CLIPS_KEY });
-    },
-  });
-
-  useEffect(() => () => cancel.current?.abort(), []);
-
-  const [sizeProblem, setSizeProblem] = useState<string | null>(null);
-  const onSubmit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const file = input.current?.files?.[0];
-    if (!file) return;
-    const problem = tooBig('CLIP', file);
-    setSizeProblem(problem);
-    if (problem) upload.reset();
-    else upload.mutate(file);
-  };
-
-  const canceled = upload.error?.name === 'AbortError';
-  const error = sizeProblem
-    ? sizeProblem
-    : canceled || !upload.error
-      ? null
-      : upload.error instanceof TypeError
-        ? 'The server could not be reached. Try again.'
-        : upload.error.message;
-
-  return (
-    <form ref={form} className="upload-form" onSubmit={onSubmit}>
-      <label htmlFor="clip">Upload a clip of up to 15 seconds and {MAX_MB.CLIP} MB. The sound is removed.</label>
-      <input
-        ref={input}
-        id="clip"
-        name="clip"
-        type="file"
-        accept="video/mp4,video/quicktime,video/webm"
-        required
-        disabled={upload.isPending}
-      />
-      <label className="check-label">
-        <input type="checkbox" name="rights" required disabled={upload.isPending} />
-        <span>I made this clip or have permission to share it.</span>
-      </label>
-      {upload.isPending ? (
-        <>
-          <progress value={progress} aria-label="Upload progress" />
-          <button type="button" onClick={() => cancel.current?.abort()}>
-            Cancel upload
-          </button>
-        </>
-      ) : (
-        <button type="submit" className="primary">
-          Upload clip
-        </button>
-      )}
-      {error && (
-        <p className="form-error" role="alert">
-          {error}
-        </p>
-      )}
-    </form>
-  );
+interface RowProps {
+  clip: Upload;
+  /** Whether what is in the clip is shown below it. */
+  opened: boolean;
+  onToggle: () => void;
 }
 
-function ClipRow({ clip }: { clip: Upload }) {
+function ClipRow({ clip, opened, onToggle }: RowProps) {
   const client = useQueryClient();
   const refresh = () => client.invalidateQueries({ queryKey: CLIPS_KEY });
   const retry = useMutation({ mutationFn: () => retryUpload(clip.id), onSettled: refresh });
@@ -146,7 +84,11 @@ function ClipRow({ clip }: { clip: Upload }) {
       <div>
         <p className="clip-name">{clip.fileName}</p>
         <p role="status">{STATUS_LABELS[clip.status]}</p>
-        {clip.clip && <Link to={`/my-clips/${clip.id}`}>See what is in it</Link>}
+        {clip.clip && (
+          <button type="button" className="text-button" aria-expanded={opened} onClick={onToggle}>
+            {opened ? 'Close' : 'See what is in it'}
+          </button>
+        )}
         {clip.problem && <p className="field-error">{problemText(clip.problem)}</p>}
         {error && (
           <p className="field-error" role="alert">
@@ -172,6 +114,7 @@ function ClipRow({ clip }: { clip: Upload }) {
           Delete
         </button>
       </div>
+      {opened && clip.clip && <ClipResult id={clip.id} />}
     </li>
   );
 }
