@@ -29,9 +29,8 @@ export function ProcessingSteps({ upload }: { upload: Upload }) {
           </li>
         ))}
       </ol>
-      <p role="status">
-        {STAGES[stage]}. A short clip takes a few seconds, a full minute can take a few minutes. You can leave this page
-        and find it in My clips later.
+      <p role="status" className="meta">
+        {STAGES[stage]}. Long clips can take a few minutes.
       </p>
     </div>
   );

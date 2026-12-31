@@ -37,7 +37,8 @@ main,
 
 .site-name {
   justify-self: start;
-  font: 600 1.4rem var(--display);
+  font: 300 1.05rem var(--display);
+  letter-spacing: -0.03em;
   text-decoration: none;
 }
 
@@ -110,8 +111,9 @@ main {
   gap: 1rem;
   padding: 0.45rem 0.9rem;
   border-bottom: 1px solid var(--line);
+  background: linear-gradient(#101012, #0a0a0c);
   color: var(--ink-soft);
-  font: 0.82rem/1.5 var(--mono);
+  font: 0.78rem/1.5 var(--mono);
 }
 
 .crumbs {

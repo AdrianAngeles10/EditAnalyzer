@@ -44,9 +44,7 @@ export function UploadForm({ onUploaded }: Props) {
         onDragLeave={() => setOver(false)}
         onDrop={drop}
       >
-        <label htmlFor={`${id}-clip`}>
-          {clip ? 'Upload a clip: drop another one here to swap it' : 'Upload a clip: drop it here or choose a file'}
-        </label>
+        <label htmlFor={`${id}-clip`}>Upload a clip</label>
         <input
           ref={input}
           id={`${id}-clip`}
@@ -61,7 +59,7 @@ export function UploadForm({ onUploaded }: Props) {
         <p id={`${id}-limits`} className="meta">
           {clip
             ? `${clip.name}, ${(clip.bytes / 1024 / 1024).toFixed(1)} MB${clip.seconds === null ? '' : `, ${formatTime(clip.seconds * 1000)}`}`
-            : `MP4, MOV or WebM. Up to ${MAX_SECONDS} seconds and ${MAX_MB.CLIP} MB. The sound is removed.`}
+            : `MP4, MOV or WebM. ${MAX_SECONDS} seconds, ${MAX_MB.CLIP} MB.`}
         </p>
       </div>
       {problem && (
@@ -71,7 +69,7 @@ export function UploadForm({ onUploaded }: Props) {
       )}
       <label className="check-label">
         <input type="checkbox" name="rights" required disabled={sending} />
-        <span>I made this clip or have permission to share it.</span>
+        <span>I made this clip or may share it</span>
       </label>
       {sending ? (
         <div className="sending">

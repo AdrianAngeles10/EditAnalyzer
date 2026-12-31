@@ -214,7 +214,6 @@ function AnswerForm({ questionId }: { questionId: string }) {
       // A new key empties the box after the answer was posted.
       key={sent}
       label="Your answer"
-      hint="Name the effect if you know it, then say how to build it."
       submitLabel="Post answer"
       error={add.error && errorText(add.error)}
       busy={add.isPending}

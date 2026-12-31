@@ -47,8 +47,7 @@ export function MyListPage() {
             <Link to="/my-list">Go to the first page</Link>
           </Message>
         ) : (
-          <Message title="You have not saved any effects">
-            <p>Open an effect and choose Save to keep it here.</p>
+          <Message title="Nothing saved yet">
             <Link to="/">Browse effects</Link>
           </Message>
         ))}
@@ -84,7 +83,12 @@ function UndoRemove({ effect, onDone }: { effect: Saved; onDone: () => void }) {
   return (
     <p className="undo" role="status">
       {change.isError ? 'That did not work. ' : `Removed ${effect.title}. `}
-      <button type="button" className="text-button" disabled={change.isPending} onClick={() => void undo().catch(() => undefined)}>
+      <button
+        type="button"
+        className="text-button"
+        disabled={change.isPending}
+        onClick={() => void undo().catch(() => undefined)}
+      >
         Undo
       </button>
     </p>

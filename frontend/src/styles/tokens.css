@@ -1,14 +1,8 @@
 /*
- * Near black without any tint, like a grading room, so the page never changes how a clip looks.
- * Color has one job: telling kinds of effects apart. Everything else is white on black.
+ * Black, like a grading room, so the page never changes how a clip looks.
+ * Color has one job: telling kinds of effects apart. All of them are equally pale and muted, so that
+ * they belong together and none is louder than another.
  */
-@font-face {
-  font-family: 'Pixelify Sans';
-  src: url('../fonts/pixelify-sans.woff2') format('woff2');
-  font-weight: 400 700;
-  font-display: swap;
-}
-
 @font-face {
   font-family: Inter;
   src: url('../fonts/inter.woff2') format('woff2');
@@ -26,32 +20,34 @@
 :root {
   color-scheme: dark;
 
-  --page: #070708;
-  --panel: #0e0e10;
-  --raised: #18181b;
-  --field: #131316;
+  --page: #000;
+  --panel: #070708;
+  --raised: #111113;
+  --field: #0b0b0d;
   --well: #000;
-  --line: #27272b;
+  --line: #1c1c20;
   /* Clear enough to show where a control ends. */
-  --edge: #6d6d76;
-  --ink: #f0f0f2;
-  --ink-soft: #a6a6af;
+  --edge: #62626b;
+  --ink: #dcdce1;
+  --ink-soft: #8f8f99;
   --on-light: #0c0c0e;
-  --focus: #8ab8ff;
-  --error: #ff8a94;
-  --error-fill: #b3263a;
+  /* For the one thing to do next. Everything else stays dark. */
+  --accent: #d2cede;
+  --focus: #b3abce;
+  --error: #dba0a4;
+  --error-fill: #7a3b43;
 
-  --transition: #a99be6;
-  --text: #e9b25c;
-  --camera: #6cc3bd;
-  --color: #e88fa8;
+  --transition: #b3abce;
+  --text: #cebb9a;
+  --camera: #90bbba;
+  --color: #cea0a7;
 
-  /* Pixel letters for names, plain ones for reading, even ones for places and numbers. */
-  --display: 'Pixelify Sans', 'Trebuchet MS', sans-serif;
+  /* Thin even letters for names, places and numbers, plain ones for reading. */
+  --display: 'JetBrains Mono', Consolas, monospace;
   --body: Inter, 'Segoe UI', system-ui, sans-serif;
   --mono: 'JetBrains Mono', Consolas, monospace;
 
-  --corner: 6px;
+  --corner: 4px;
   --gutter: clamp(0.75rem, 2vw, 1.5rem);
 }
 
@@ -69,13 +65,13 @@
 }
 
 [data-finding='CUT'] {
-  --label: #c9c9cf;
+  --label: #a9a9b2;
 }
 [data-finding='ONE_FRAMER'] {
   --label: var(--color);
 }
 [data-finding='FLASH'] {
-  --label: #f3e27a;
+  --label: #e1dcbe;
 }
 [data-finding='SHAKE'] {
   --label: var(--text);
@@ -87,14 +83,14 @@
   --label: var(--transition);
 }
 [data-finding='SPIN'] {
-  --label: #8fc7f2;
+  --label: #9ab5cc;
 }
 [data-finding='TURN'] {
-  --label: #8ed081;
+  --label: #a4c0a8;
 }
 [data-finding='PAIR'] {
-  --label: #d9b48f;
+  --label: #c09c8a;
 }
 [data-finding='BLACK'] {
-  --label: #85858f;
+  --label: #7f7f89;
 }

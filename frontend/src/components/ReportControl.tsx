@@ -77,11 +77,7 @@ export function ReportControl({ type, post, name }: Props) {
             />
           )}
         </FormField>
-        <FormField
-          label="Your email (optional)"
-          hint="Only admins see it, to ask you back."
-          error={errorFor('contactEmail')}
-        >
+        <FormField label="Your email (optional)" hint="Only admins see it." error={errorFor('contactEmail')}>
           {(control) => (
             <input
               {...control}

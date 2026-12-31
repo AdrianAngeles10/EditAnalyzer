@@ -36,7 +36,7 @@ export function MyClipsPage() {
 
       {clips.isPending && <p role="status">Loading your clips</p>}
       {clips.isError && !clips.data && <LoadFailed what="Your clips" onRetry={() => void clips.refetch()} />}
-      {clips.data?.length === 0 && <p>You have not uploaded any clips. Only you can see the clips on this page.</p>}
+      {clips.data?.length === 0 && <p>No clips yet.</p>}
       {clips.data && clips.data.length > 0 && (
         <ul className="clip-list">
           {clips.data.map((clip) => (

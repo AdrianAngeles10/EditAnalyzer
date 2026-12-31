@@ -35,7 +35,7 @@ function OwnEffects() {
     return <LoadFailed what="Your effects" onRetry={() => void effects.refetch()} />;
   }
   if (effects.data.length === 0) {
-    return <p>You have not written any effects. Start with one you know well and explain it step by step.</p>;
+    return <p>No effects yet.</p>;
   }
   return (
     <ul className="clip-list">

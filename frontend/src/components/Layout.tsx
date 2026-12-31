@@ -55,9 +55,7 @@ export function Layout() {
         <Outlet />
       </main>
       <footer className="site-footer">
-        <p>
-          Editors write the breakdowns. Stuck on an effect? <Link to="/questions/new">Ask other editors</Link>
-        </p>
+        <Link to="/questions/new">Ask other editors</Link>
         <ShortcutsHelp />
       </footer>
       <ScrollRestoration />

@@ -52,11 +52,7 @@ export function EffectView({ effect, preview = false }: Props) {
             </p>
           )}
           {!preview && <SaveControls slug={effect.slug} />}
-          {effect.placeholder && (
-            <p className="placeholder-note">
-              This is a placeholder for testing. The clip and steps are not a real breakdown.
-            </p>
-          )}
+          {effect.placeholder && <p className="placeholder-note">Placeholder, not a real breakdown.</p>}
           {!preview && !effect.placeholder && <ReportControl type="EFFECT" post={effect.slug} name="this effect" />}
         </header>
 

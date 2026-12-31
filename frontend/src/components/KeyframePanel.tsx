@@ -2,7 +2,17 @@ import { useMemo, useState } from 'react';
 import type { Clip, ClipAnalysis, Finding } from '../api/types';
 import { FINDINGS } from '../lib/findings';
 import { stepFrames } from '../lib/frames';
-import { cardShape, cardsIn, copyRange, fixed, isMovement, toAfterEffects, toCardKeyframes, toKeyframes, type Keyframe } from '../lib/movement';
+import {
+  cardShape,
+  cardsIn,
+  copyRange,
+  fixed,
+  isMovement,
+  toAfterEffects,
+  toCardKeyframes,
+  toKeyframes,
+  type Keyframe,
+} from '../lib/movement';
 
 const MAX_WIDTH = 8192;
 const PAGE = 60;
@@ -28,9 +38,7 @@ export function KeyframePanel({ clip, analysis, finding, onWholeClip, frame }: P
   const which = Math.min(picked, Math.max(0, count - 1));
   const keyframes = useMemo(() => {
     const size = validWidth ? width : clip.width;
-    return count > 0
-      ? toCardKeyframes(analysis.cards, range, which, size)
-      : toKeyframes(analysis.track, range, size);
+    return count > 0 ? toCardKeyframes(analysis.cards, range, which, size) : toKeyframes(analysis.track, range, size);
   }, [analysis, range, count, which, width, validWidth, clip.width]);
 
   if (finding && !isMovement(finding)) {
@@ -38,12 +46,9 @@ export function KeyframePanel({ clip, analysis, finding, onWholeClip, frame }: P
     return (
       <section className="keyframes" aria-label="Keyframes">
         <h3>{FINDINGS[finding.type].label}</h3>
-        <p>
-          {first === last ? `Frame ${first}` : `Frames ${first} to ${last}`}. The picture does not move here, so there
-          are no keyframes to copy.
-        </p>
+        <p>{first === last ? `Frame ${first}` : `Frames ${first} to ${last}`}. Nothing moves here.</p>
         <button type="button" onClick={onWholeClip}>
-          Show the whole clip
+          Whole clip
         </button>
       </section>
     );
@@ -61,7 +66,8 @@ export function KeyframePanel({ clip, analysis, finding, onWholeClip, frame }: P
   };
   // The part around the frame on screen. A minute has thousands of rows.
   const at = keyframes.findIndex((keyframe) => keyframe.frame >= frame);
-  const from = keyframes.length <= MAX_ROWS ? 0 : Math.max(0, Math.floor((at < 0 ? keyframes.length : at) / PAGE) * PAGE - PAGE);
+  const from =
+    keyframes.length <= MAX_ROWS ? 0 : Math.max(0, Math.floor((at < 0 ? keyframes.length : at) / PAGE) * PAGE - PAGE);
   const rows = keyframes.slice(from, from + MAX_ROWS);
 
   return (
@@ -69,7 +75,7 @@ export function KeyframePanel({ clip, analysis, finding, onWholeClip, frame }: P
       <h3>{finding ? `${FINDINGS[finding.type].label}, frames ${range.first} to ${range.last}` : 'The whole clip'}</h3>
       {finding && (
         <button type="button" className="text-button" onClick={onWholeClip}>
-          Show the whole clip
+          Whole clip
         </button>
       )}
       {count > 1 && (
@@ -82,7 +88,7 @@ export function KeyframePanel({ clip, analysis, finding, onWholeClip, frame }: P
         </div>
       )}
       <label>
-        Width of your composition
+        Composition width
         <input
           type="number"
           min={16}
@@ -94,24 +100,22 @@ export function KeyframePanel({ clip, analysis, finding, onWholeClip, frame }: P
       </label>
       {!validWidth && <p className="field-error">Enter a width from 16 to {MAX_WIDTH} pixels.</p>}
       <button type="button" className="primary" disabled={!validWidth} onClick={copy}>
-        Copy keyframes for After Effects
+        Copy for After Effects
       </button>
       <p role="status">
         {copied?.keyframes === keyframes &&
           (copied.worked
-            ? 'Copied. In After Effects, click your layer, go to the frame where it should start and paste.'
-            : 'Your browser blocked copying. Allow it for this site and try again.')}
+            ? 'Copied. Paste it on your layer in After Effects.'
+            : 'Your browser blocked copying. Allow it and try again.')}
       </p>
-      <p className="byline">
-        {count > 0
-          ? `This picture turns in 3D. Before you paste, make your layer ${width} × ${Math.round(
-              width * cardShape(analysis.cards, range, which),
-            )} pixels and turn on its 3D switch.`
-          : 'Your layer should have the same shape as the clip and fill the composition.'}
-      </p>
+      {count > 0 && (
+        <p className="meta">
+          Layer {width} × {Math.round(width * cardShape(analysis.cards, range, which))}, 3D switch on
+        </p>
+      )}
       {rows.length < keyframes.length && (
-        <p className="byline">
-          Showing frames {rows[0]?.frame} to {rows.at(-1)?.frame}. Copying takes all {keyframes.length}.
+        <p className="meta">
+          Frames {rows[0]?.frame} to {rows.at(-1)?.frame} of {keyframes.length}
         </p>
       )}
       <div className="keyframe-table" tabIndex={0} role="group" aria-label="Keyframe numbers">

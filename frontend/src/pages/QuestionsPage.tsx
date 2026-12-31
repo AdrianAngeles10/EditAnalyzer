@@ -51,11 +51,7 @@ export function QuestionsPage() {
       {questions.isError && !questions.data && (
         <LoadFailed what="The questions" onRetry={() => void questions.refetch()} />
       )}
-      {questions.data?.items.length === 0 && (
-        <Message title={onlyOpen ? 'No open questions' : 'No questions yet'}>
-          <p>Saw an effect you cannot name? Post the clip and mark the moment.</p>
-        </Message>
-      )}
+      {questions.data?.items.length === 0 && <Message title={onlyOpen ? 'No open questions' : 'No questions yet'} />}
       {questions.data && questions.data.items.length > 0 && (
         <>
           <ul className="clip-list">

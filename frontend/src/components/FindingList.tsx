@@ -18,7 +18,7 @@ export const FindingList = memo(function FindingList({ steps, types, active, sel
     <ol className="steps findings">
       {steps.map((step, index) => {
         const type = types[index]!;
-        const { text, search } = FINDINGS[type];
+        const { search } = FINDINGS[type];
         return (
           <li
             key={`${type} ${step.startMs}`}
@@ -30,13 +30,18 @@ export const FindingList = memo(function FindingList({ steps, types, active, sel
                 type="button"
                 className="text-button"
                 aria-pressed={step.position === selected}
+                aria-label={`${step.title} at ${formatTime(step.startMs)}`}
                 onClick={() => onChoose(step)}
               >
-                {step.title} at {formatTime(step.startMs)}
+                {step.title}
               </button>
             </h3>
-            <p>{text}</p>
-            {search && <Link to={`/?q=${encodeURIComponent(search)}`}>See how it is done</Link>}
+            <span className="meta">{formatTime(step.startMs)}</span>
+            {search && (
+              <Link to={`/?q=${encodeURIComponent(search)}`} aria-label={`How to: ${step.title}`}>
+                How to
+              </Link>
+            )}
           </li>
         );
       })}

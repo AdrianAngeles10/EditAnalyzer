@@ -3,7 +3,16 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import type { EffectDetail, EffectPage, OwnEffect, QuestionDetail, ReportedPost, Step, Upload, User } from './api/types';
+import type {
+  EffectDetail,
+  EffectPage,
+  OwnEffect,
+  QuestionDetail,
+  ReportedPost,
+  Step,
+  Upload,
+  User,
+} from './api/types';
 import { createQueryClient, routes } from './App';
 
 const software = [
@@ -83,8 +92,7 @@ function answer(method: string, path: string, reply: () => Promise<Response>) {
   );
 }
 
-const json = (body: unknown, status = 200) =>
-  Promise.resolve(new Response(JSON.stringify(body), { status }));
+const json = (body: unknown, status = 200) => Promise.resolve(new Response(JSON.stringify(body), { status }));
 
 beforeEach(() => {
   fetchMock.mockReset().mockImplementation((url) => {
@@ -168,10 +176,7 @@ it('jumps to a step from the timeline and marks it in the list', async () => {
   open('/effects/test-blocks');
   await userEvent.click(await screen.findByRole('button', { name: /^Step 2: Second/ }));
   expect(screen.getByText(/^Frame 30 of 89/)).toBeInTheDocument();
-  expect(screen.getByRole('heading', { name: 'Second' }).closest('li')).toHaveAttribute(
-    'aria-current',
-    'step',
-  );
+  expect(screen.getByRole('heading', { name: 'Second' }).closest('li')).toHaveAttribute('aria-current', 'step');
 });
 
 it('shows the breakdown for the chosen software', async () => {
@@ -248,7 +253,7 @@ it('explains how to fill an empty list', async () => {
   answer('GET', '/api/auth/me', () => json({ user: sam }));
   answer('GET', '/api/me/saved?page=1', () => json(emptyList));
   open('/my-list');
-  expect(await screen.findByRole('heading', { name: 'You have not saved any effects' })).toBeInTheDocument();
+  expect(await screen.findByRole('heading', { name: 'Nothing saved yet' })).toBeInTheDocument();
 });
 
 const clip = (change: Partial<Upload>): Upload => ({
@@ -475,7 +480,14 @@ const reportedPost: ReportedPost = {
   canBlockAuthor: true,
   posterUrl: null,
   reports: [
-    { id: '1', reason: 'STOLEN', details: 'Mine', reporter: null, contactEmail: 'a@example.com', createdAt: '2026-01-01T00:00:00Z' },
+    {
+      id: '1',
+      reason: 'STOLEN',
+      details: 'Mine',
+      reporter: null,
+      contactEmail: 'a@example.com',
+      createdAt: '2026-01-01T00:00:00Z',
+    },
   ],
 };
 
@@ -524,7 +536,9 @@ it('removes a reported post, and asks again before deleting its clip', async () 
 it('publishes exactly the version the admin looked at', async () => {
   answer('GET', '/api/auth/me', () => json({ user: boss }));
   answer('GET', '/api/admin/effects/7', () => json({ effect: detail, version: '2026-01-01T00:00:00.123Z' }));
-  answer('POST', '/api/admin/effects/7/publish', () => json({ message: 'The author changed this effect meanwhile.' }, 409));
+  answer('POST', '/api/admin/effects/7/publish', () =>
+    json({ message: 'The author changed this effect meanwhile.' }, 409),
+  );
   open('/admin/effects/7');
   await userEvent.click(await screen.findByRole('button', { name: 'Publish' }));
   expect(await screen.findByRole('alert')).toHaveTextContent('The author changed this effect meanwhile.');
@@ -554,10 +568,13 @@ it('shows what was found in a clip, jumps to it and filters by kind', async () =
   openClip({ analysis: 'DONE' });
   await userEvent.click(await screen.findByRole('button', { name: 'Shake at 1.00s' }));
   expect(screen.getByText(/^Frame 30 of 89/)).toBeInTheDocument();
-  expect(screen.getAllByRole('link', { name: 'See how it is done' })[0]).toHaveAttribute('href', '/?q=shake');
+  expect(screen.getByRole('link', { name: 'How to: Shake' })).toHaveAttribute('href', '/?q=shake');
   // The boxes follow the video, and the numbers are for the chosen effect.
   const boxes = screen.getByRole('img', { name: 'The same movement with plain boxes' });
-  expect(boxes.querySelector('[data-scene="shot-1"]')).toHaveAttribute('transform', 'translate(100 -50) rotate(0) scale(1.2)');
+  expect(boxes.querySelector('[data-scene="shot-1"]')).toHaveAttribute(
+    'transform',
+    'translate(100 -50) rotate(0) scale(1.2)',
+  );
   expect(screen.getByRole('heading', { name: 'Shake, frames 29 to 45' })).toBeInTheDocument();
   expect(screen.getByRole('row', { name: /^30 108 px -54 px 120% 0°/ })).toHaveAttribute('aria-current', 'step');
 
@@ -567,18 +584,22 @@ it('shows what was found in a clip, jumps to it and filters by kind', async () =
 });
 
 it('offers to look for effects in a clip from before', async () => {
-  answer('POST', '/api/media/c1/analyze', () => json(clip({ clip: { ...detail.clip, previewUrl: '/p.mp4' }, analysis: 'WAITING' })));
+  answer('POST', '/api/media/c1/analyze', () =>
+    json(clip({ clip: { ...detail.clip, previewUrl: '/p.mp4' }, analysis: 'WAITING' })),
+  );
   openClip({ analysis: 'NONE' });
   await userEvent.click(await screen.findByRole('button', { name: 'Find effects' }));
-  expect(await screen.findByText(/^Looking for effects\. A short clip/)).toBeInTheDocument();
+  expect(await screen.findByText(/^Looking for effects\. Long clips/)).toBeInTheDocument();
   expect(screen.getByText('Looking for effects')).toHaveAttribute('aria-current', 'step');
 });
 
 it('copies the movement for After Effects', async () => {
   const visitor = userEvent.setup();
-  answer('GET', '/api/media/c1/analysis', () => json({ findings: [], track: Array(90).fill([0.1, 0, 1, 0, 1]), cards: [] }));
+  answer('GET', '/api/media/c1/analysis', () =>
+    json({ findings: [], track: Array(90).fill([0.1, 0, 1, 0, 1]), cards: [] }),
+  );
   openClip({ analysis: 'DONE' });
-  await visitor.click(await screen.findByRole('button', { name: 'Copy keyframes for After Effects' }));
+  await visitor.click(await screen.findByRole('button', { name: 'Copy for After Effects' }));
   expect(await screen.findByText(/^Copied/)).toBeInTheDocument();
   expect(await navigator.clipboard.readText()).toContain('\t0\t648\t960\t0\n');
 });
@@ -586,7 +607,7 @@ it('copies the movement for After Effects', async () => {
 it('shows the result of an upload on the same page', async () => {
   answer('GET', '/api/media/c1/analysis', () => json({ findings: [], track: [], cards: [] }));
   const router = openClip({ analysis: 'WAITING' });
-  expect(await screen.findByText(/^Looking for effects\. A short clip/)).toBeInTheDocument();
+  expect(await screen.findByText(/^Looking for effects\. Long clips/)).toBeInTheDocument();
   expect(screen.getByText('Looking for effects')).toHaveAttribute('aria-current', 'step');
   expect(screen.getByLabelText('Describe what you see')).toBeInTheDocument();
   await userEvent.click(screen.getByRole('button', { name: 'Close' }));
@@ -595,7 +616,7 @@ it('shows the result of an upload on the same page', async () => {
 
 it('asks visitors to log in before uploading', async () => {
   open('/');
-  expect(await screen.findByRole('link', { name: 'Log in to upload an edit' })).toHaveAttribute('href', '/login?next=%2F');
+  expect(await screen.findByRole('link', { name: 'Log in to upload' })).toHaveAttribute('href', '/login?next=%2F');
 });
 
 it('shows two cards as two boxes, each with its own turn', async () => {
@@ -612,7 +633,7 @@ it('shows two cards as two boxes, each with its own turn', async () => {
   expect(screen.getByRole('row', { name: /^0 -216 px 0 px 20% 0° 30° 5°/ })).toBeInTheDocument();
   await userEvent.click(screen.getByRole('button', { name: 'Picture 2' }));
   expect(screen.getByRole('row', { name: /^0 216 px 0 px 20% 0° -40° 5°/ })).toBeInTheDocument();
-  expect(screen.getByText(/make your layer 1080 × 2160 pixels/)).toBeInTheDocument();
+  expect(screen.getByText(/Layer 1080 × 2160/)).toBeInTheDocument();
 });
 
 it('gives a long clip a wider timeline and only draws a part of its keyframes', async () => {
@@ -620,17 +641,20 @@ it('gives a long clip a wider timeline and only draws a part of its keyframes', 
     json({ findings: [], track: Array(1800).fill([0, 0, 1, 0, 1]), cards: [] }),
   );
   openClip({ analysis: 'DONE', clip: { ...detail.clip, durationMs: 60_000, previewUrl: '/p.mp4' } });
-  expect(await screen.findByText('Showing frames 0 to 179. Copying takes all 1800.')).toBeInTheDocument();
+  expect(await screen.findByText('Frames 0 to 179 of 1800')).toBeInTheDocument();
   const scrubber = screen.getByLabelText('Position in the clip');
   expect(scrubber.parentElement).toHaveStyle({ width: '400%' });
   fireEvent.change(scrubber, { target: { value: '900' } });
-  expect(screen.getByText('Showing frames 840 to 1019. Copying takes all 1800.')).toBeInTheDocument();
+  expect(screen.getByText('Frames 840 to 1019 of 1800')).toBeInTheDocument();
 });
 
 it('refuses a file that is not a video as soon as it is chosen', async () => {
   openClips();
   const visitor = userEvent.setup({ applyAccept: false });
-  await visitor.upload(await screen.findByLabelText(/Upload a clip/), new File(['x'], 'cat.png', { type: 'image/png' }));
+  await visitor.upload(
+    await screen.findByLabelText(/Upload a clip/),
+    new File(['x'], 'cat.png', { type: 'image/png' }),
+  );
   expect(await screen.findByRole('alert')).toHaveTextContent('cat.png is not a video');
   expect(screen.getByRole('button', { name: 'Upload clip' })).toBeDisabled();
 });

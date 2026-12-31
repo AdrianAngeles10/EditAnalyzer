@@ -1,52 +1,22 @@
 import { useEffect, useRef } from 'react';
+import { BLOCKS, MARK, outline, TONES, WHOLE, type Place } from '../lib/blocks';
 import { cornersOf, poseAt, type Pose } from '../lib/card-pose';
 import { onCard } from '../lib/movement';
 
 const SIZE = { width: 1, height: 0.68 };
 /** Moves on in steps, like the frames of a clip. */
 const FRAME_MS = 1000 / 30;
-const LINES = [1, 2, 3, 4, 5].map((i) => i / 6);
+/** Earlier frames stay behind as thin outlines, the way an animator checks a move. */
+const TRAIL = [0.42, 0.34, 0.26, 0.18, 0.1];
+const TONE = TONES[0]!;
 
-type Place = ReturnType<typeof onCard>;
-
-const line = (place: Place, points: [number, number][]) =>
-  `M${points
-    .map(([u, v]) =>
-      place(u, v)
-        .map((value) => (value * 1000).toFixed(1))
-        .join(' '),
-    )
-    .join('L')}`;
-
-const box = (place: Place, left: number, top: number, right: number, bottom: number) =>
-  `${line(place, [
-    [left, top],
-    [right, top],
-    [right, bottom],
-    [left, bottom],
-  ])}Z`;
-
-/** Each part of the card with how to draw it. The same look as the box version of a clip. */
-const PARTS: { name: string; shape: (place: Place) => string }[] = [
-  { name: 'back', shape: (place) => box(place, 0, 0, 1, 1) },
-  {
-    name: 'grid',
-    shape: (place) =>
-      LINES.map(
-        (i) =>
-          line(place, [
-            [i, 0],
-            [i, 1],
-          ]) +
-          line(place, [
-            [0, i],
-            [1, i],
-          ]),
-      ).join(''),
-  },
-  { name: 'middle', shape: (place) => box(place, 1 / 3, 1 / 3, 2 / 3, 2 / 3) },
-  { name: 'corner', shape: (place) => box(place, 1 / 12, 1 / 12, 1 / 4, 1 / 4) },
-];
+function placeIn(pose: Pose): Place {
+  const place = onCard({ corners: cornersOf(pose, SIZE.width, SIZE.height), turn: null });
+  return (u, v) => {
+    const [x, y] = place(u, v);
+    return [x * 1000, y * 1000];
+  };
+}
 
 const degrees = (value: number) => `${value < 0 ? '-' : '+'}${Math.abs(value).toFixed(0).padStart(2, '0')}°`;
 const describe = ({ rx, ry, rz, scale }: Pose) =>
@@ -63,8 +33,14 @@ export function MovingCard() {
     // Straight to the page, because drawing the whole component again 30 times a second is not needed.
     const show = (seconds: number) => {
       const pose = poseAt(seconds);
-      const place = onCard({ corners: cornersOf(pose, SIZE.width, SIZE.height), turn: null });
-      PARTS.forEach(({ shape }, i) => element.children[i]?.setAttribute('d', shape(place)));
+      const place = placeIn(pose);
+      const shapes = [
+        ...TRAIL.map((ago) => outline(placeIn(poseAt(seconds - ago)), WHOLE)),
+        outline(place, WHOLE),
+        BLOCKS.map((block) => outline(place, block)).join(''),
+        outline(place, MARK),
+      ];
+      shapes.forEach((shape, i) => element.children[i]?.setAttribute('d', shape));
       if (numbers.current) numbers.current.textContent = describe(pose);
     };
     show(0);
@@ -91,10 +67,13 @@ export function MovingCard() {
 
   return (
     <div className="moving-card" aria-hidden>
-      <svg ref={drawing} viewBox="-650 -500 1300 1000">
-        {PARTS.map(({ name }) => (
-          <path key={name} className={`card-${name}`} />
+      <svg ref={drawing} viewBox="-720 -560 1440 1120">
+        {TRAIL.map((ago, i) => (
+          <path key={ago} fill="none" stroke={TONE.line} strokeWidth="2" strokeOpacity={0.12 + i * 0.09} />
         ))}
+        <path fill={TONE.back} stroke={TONE.line} strokeWidth="3.5" />
+        <path fill={TONE.block} stroke={TONE.line} strokeOpacity="0.55" strokeWidth="2" />
+        <path fill={TONE.line} />
       </svg>
       <p ref={numbers} className="meta" />
     </div>

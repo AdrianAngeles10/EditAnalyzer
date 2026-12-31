@@ -16,7 +16,9 @@ export function SearchForm({ query, onSearch }: Props) {
 
   return (
     <form className="search" role="search" onSubmit={submit}>
-      <label htmlFor="search">Describe what you see</label>
+      <label className="visually-hidden" htmlFor="search">
+        Describe what you see
+      </label>
       {/* A new key refills the box when the search changes through a link or the back button. */}
       <input
         key={query}

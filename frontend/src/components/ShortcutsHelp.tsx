@@ -3,10 +3,9 @@ import { useShortcut } from '../lib/use-shortcut';
 
 const SHORTCUTS = [
   { keys: ['/'], does: 'Search for an effect' },
-  { keys: ['Space'], does: 'Play or pause the clip' },
+  { keys: ['Space'], does: 'Play or pause, after clicking the clip' },
   { keys: ['←', '→'], does: 'Go back or forward one frame' },
   { keys: ['?'], does: 'Open this list' },
-  { keys: ['Esc'], does: 'Close this list' },
 ];
 
 export function ShortcutsHelp() {
@@ -42,7 +41,6 @@ export function ShortcutsHelp() {
               </div>
             ))}
           </dl>
-          <p className="meta">Click the clip first to use the ones for playing.</p>
           <button type="button" onClick={() => dialog.current?.close()}>
             Close
           </button>

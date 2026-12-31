@@ -51,7 +51,7 @@
   height: 1.75rem;
   margin: 0;
   appearance: none;
-  background: repeating-linear-gradient(90deg, #6d6d76 0 1px, transparent 1px 10%) bottom / 100% 40% no-repeat;
+  background: repeating-linear-gradient(90deg, #46464d 0 1px, transparent 1px 10%) bottom / 100% 40% no-repeat;
   cursor: ew-resize;
 }
 
@@ -95,9 +95,9 @@
   overflow: hidden;
   border: 1px solid var(--well);
   border-radius: 3px;
-  background: color-mix(in srgb, var(--label) 45%, var(--well));
-  color: #fff;
-  font: 600 1rem var(--mono);
+  background: color-mix(in srgb, var(--label) 30%, var(--well));
+  color: var(--ink);
+  font: 400 0.95rem var(--mono);
   text-align: left;
 }
 
@@ -116,7 +116,7 @@
   inset-block: -1.75rem 0;
   width: 2px;
   margin-left: -1px;
-  background: #fff;
+  background: var(--ink);
   pointer-events: none;
 }
 
@@ -126,7 +126,7 @@
   top: 0;
   left: -6px;
   border: 7px solid transparent;
-  border-top: 10px solid #fff;
+  border-top: 10px solid var(--ink);
   border-bottom: 0;
 }
 
@@ -137,7 +137,7 @@
   min-height: 0;
   padding: 0 0.6rem;
   border: 0;
-  border-left: 3px solid #fff;
+  border-left: 3px solid var(--ink);
   border-radius: 0;
   background: var(--label);
   color: var(--on-light);
@@ -146,7 +146,7 @@
 }
 
 .mark[data-side='left'] {
-  border-right: 3px solid #fff;
+  border-right: 3px solid var(--ink);
   border-left: 0;
   transform: translateX(-100%);
 }
@@ -166,10 +166,10 @@
 
 .play {
   min-width: 5.5rem;
-  border-color: var(--ink);
-  background: var(--ink);
+  border-color: var(--accent);
+  background: var(--accent);
   color: var(--on-light);
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .readout {

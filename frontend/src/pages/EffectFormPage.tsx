@@ -236,7 +236,7 @@ function EffectEditor({ effect, software, source }: EditorProps) {
             />
           ) : (
             <div className="no-clip">
-              <p>Choose a clip to see it here and mark the steps on it.</p>
+              <p>Choose a clip</p>
             </div>
           )}
         </div>
@@ -250,9 +250,7 @@ function EffectEditor({ effect, software, source }: EditorProps) {
                 <p className="post-text">{effect.reviewNote}</p>
               </div>
             )}
-            {source && (
-              <p>Your answer is in the first step. Split it up, and add a clip of your own that shows the effect.</p>
-            )}
+            {source && <p>Split your answer into steps and add a clip.</p>}
           </div>
 
           <FormField label="Name" error={errorFor('title')}>
@@ -266,11 +264,7 @@ function EffectEditor({ effect, software, source }: EditorProps) {
               />
             )}
           </FormField>
-          <FormField
-            label="What you see on screen"
-            hint="Describe it the way someone would who does not know the name. This is what search looks at."
-            error={errorFor('summary')}
-          >
+          <FormField label="What you see on screen" hint="Search looks at this." error={errorFor('summary')}>
             {(control) => (
               <textarea
                 {...control}
@@ -348,9 +342,7 @@ function EffectEditor({ effect, software, source }: EditorProps) {
               </p>
             )}
             {result.notice && !unsaved && !save.isPending && <p role="status">{result.notice}</p>}
-            {status === 'PUBLISHED' && !isAdmin && (
-              <p>Saving a change takes the page offline until it is approved again.</p>
-            )}
+            {status === 'PUBLISHED' && !isAdmin && <p>Saving takes the page offline until it is approved.</p>}
             <div className="row-actions">
               <button
                 type="submit"

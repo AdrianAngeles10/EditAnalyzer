@@ -56,44 +56,24 @@ export function BrowsePage() {
       <Panel className="hero" path={[{ label: 'find' }]}>
         <div className="hero-words">
           <h1>Find the effect you saw</h1>
-          <p className="lead">Describe what happens on screen, or upload the edit and see how every frame moves.</p>
           <SearchForm query={q} onSearch={(text) => change('q', text)} />
-          <p>
-            Have the clip? <a href="#upload">Upload the edit</a>
-          </p>
         </div>
         <MovingCard />
       </Panel>
 
       <Panel id="upload" className="upload-panel" path={[{ label: 'upload' }]}>
-        <div>
-          <h2>See how an edit moves</h2>
-          {user && <UploadForm onUploaded={({ id }) => change('clip', id)} />}
-          {user === null && (
-            <>
-              <p>You need an account, so that only you can see your clips.</p>
-              <Link className="button-link" to={loginPath('/')}>
-                Log in to upload an edit
-              </Link>
-            </>
-          )}
-        </div>
-        <ol className="how-it-works">
-          <li>
-            <strong>Upload your edit.</strong> It finds the shakes, zooms, cuts, 3D turns and one-framers.
-          </li>
-          <li>
-            <strong>Watch it as boxes.</strong> Plain boxes make the same moves next to your clip, frame by frame.
-          </li>
-          <li>
-            <strong>Take the numbers.</strong> Copy position, scale and rotation into After Effects.
-          </li>
-        </ol>
+        <h2>Upload an edit</h2>
+        {user && <UploadForm onUploaded={({ id }) => change('clip', id)} />}
+        {user === null && (
+          <Link className="button-link" to={loginPath('/')}>
+            Log in to upload
+          </Link>
+        )}
       </Panel>
       {user && clip && <ClipResult key={clip} id={clip} onClose={() => change('clip', '')} />}
 
       <Panel path={[{ label: 'effects' }]} note={effects.data && countOf(effects.data.totalItems)}>
-        <h2>{q ? 'Matching effects' : 'All effects'}</h2>
+        <h2 className="visually-hidden">Effects</h2>
         <div className="filters">
           <div className="type-filter" role="group" aria-label="Type">
             <button type="button" aria-pressed={!type} onClick={() => change('type', '')}>

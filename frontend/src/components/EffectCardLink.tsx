@@ -10,7 +10,6 @@ export function EffectCardLink({ effect }: { effect: EffectCard }) {
       <span className="effect-name">{effect.title}</span>
       <span className="effect-type">{TYPE_LABELS[effect.type]}</span>
       {effect.placeholder && <span className="placeholder-tag">Placeholder</span>}
-      <span className="effect-software">{effect.software.map(({ name }) => name).join(', ')}</span>
     </Link>
   );
 }

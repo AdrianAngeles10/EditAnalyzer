@@ -1,6 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router';
 import { analyzeClip, fetchAnalysis, fetchUpload } from '../api/client';
 import type { Clip, ClipAnalysis, FindingType, Step, Upload } from '../api/types';
 import { FINDING_ORDER, FINDINGS, toSteps } from '../lib/findings';
@@ -46,7 +45,7 @@ export function ClipResult({ id, onClose }: Props) {
       path={[{ label: 'my-clips', to: '/my-clips' }, { label: upload.data?.fileName ?? 'clip' }]}
     >
       <header>
-        <h2>{upload.data ? `What is in ${upload.data.fileName}` : 'What is in your clip'}</h2>
+        <h2>{upload.data?.fileName ?? 'Your clip'}</h2>
         {onClose && (
           <button type="button" onClick={onClose}>
             Close
@@ -136,7 +135,7 @@ function Result({ upload, clip, analysis }: { upload: Upload; clip: Clip; analys
       <div className="result-details">
         <section aria-label="Effects">
           {findings.length === 0 ? (
-            <p>No cuts, shakes, zooms, slides, spins, flashes or one-framers were recognized.</p>
+            <p>Nothing recognized.</p>
           ) : (
             <FindingList steps={steps} types={tags} active={active} selected={selected} onChoose={open} />
           )}
@@ -150,11 +149,7 @@ function Result({ upload, clip, analysis }: { upload: Upload; clip: Clip; analys
         />
       </div>
 
-      <p className="byline">
-        This is measured from the picture, so it can miss something or be wrong. The boxes show how the picture moves,
-        not the overlays, text or color effects in it.{' '}
-        <Link to="/questions/new">Ask about something that is missing</Link>
-      </p>
+      <p className="byline">Measured from the picture, so it can be wrong.</p>
     </>
   );
 }

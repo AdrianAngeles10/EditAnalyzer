@@ -104,15 +104,13 @@ function AskForm({ question }: { question: QuestionDetail | null }) {
                   Mark this frame
                 </button>
                 <p role="status">
-                  {momentMs === null
-                    ? 'Stop on the exact moment you are asking about.'
-                    : `Marked at ${formatTime(momentMs)}.`}
+                  {momentMs === null ? 'Stop on the moment you mean' : `Marked at ${formatTime(momentMs)}.`}
                 </p>
               </div>
             </>
           ) : (
             <div className="no-clip">
-              <p>Choose a clip to see it here and mark the moment.</p>
+              <p>Choose a clip</p>
             </div>
           )}
         </div>
@@ -120,7 +118,7 @@ function AskForm({ question }: { question: QuestionDetail | null }) {
         <form className="editor-form" onSubmit={onSubmit}>
           <h1>{question ? 'Edit question' : 'Ask about a clip'}</h1>
           <ClipField clips={clips} value={clipId} error={errorFor('clipId')} required onChange={chooseClip} />
-          <FormField label="Your question" hint="Say what happens on screen." error={errorFor('title')}>
+          <FormField label="Your question" error={errorFor('title')}>
             {(control) => (
               <input
                 {...control}
@@ -132,11 +130,7 @@ function AskForm({ question }: { question: QuestionDetail | null }) {
               />
             )}
           </FormField>
-          <FormField
-            label="Details (optional)"
-            hint="Which software do you use? What have you tried?"
-            error={errorFor('body')}
-          >
+          <FormField label="Details (optional)" error={errorFor('body')}>
             {(control) => (
               <textarea
                 {...control}

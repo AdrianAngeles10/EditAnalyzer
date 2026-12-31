@@ -54,11 +54,7 @@ export function AccountPage({ mode }: { mode: 'login' | 'signup' }) {
           {(control) => <input {...control} name="email" type="email" autoComplete="email" required />}
         </FormField>
         {signingUp && (
-          <FormField
-            label="Username"
-            hint="Other people see this. 3 to 30 letters, numbers, dashes or underscores."
-            error={errorFor('username')}
-          >
+          <FormField label="Username" hint="Public. 3 to 30 letters, numbers, - or _" error={errorFor('username')}>
             {(control) => <input {...control} name="username" autoComplete="username" required />}
           </FormField>
         )}
