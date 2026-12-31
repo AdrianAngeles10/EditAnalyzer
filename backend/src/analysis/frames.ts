@@ -1,4 +1,4 @@
-import { readFile } from 'node:fs/promises';
+import { readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Outlines } from './cards.ts';
 import { runTool, type ToolLimits } from '../media/ffmpeg.ts';
@@ -18,7 +18,8 @@ export interface Frames {
 const SHORT_SIDE = 144;
 const COLOR_SIDE = 12;
 const OUTLINE_SIDE = 240;
-const MAX_BYTES = 200 * 1024 ** 2;
+/** A minute at 60 frames a second in 16:9 needs 370 MB for the largest of the three. */
+const MAX_BYTES = 450 * 1024 ** 2;
 
 /** Rounded to a multiple of 4, because the comparison also uses pictures of a quarter of the size. */
 const round4 = (value: number) => Math.max(4, Math.round(value / 4) * 4);
@@ -37,28 +38,28 @@ export async function readFrames(
   const shrink = SHORT_SIDE / Math.min(clip.width, clip.height);
   const width = round4(clip.width * shrink);
   const height = round4(clip.height * shrink);
-  const gray = join(folder, 'frames.gray');
-  const color = join(folder, 'frames.rgb');
-  const outline = join(folder, 'frames.max');
-  const even = (value: number) => Math.round(value / 2) * 2;
-  const outlineWidth = even((clip.width * OUTLINE_SIDE) / Math.min(clip.width, clip.height));
-  const outlineHeight = even((clip.height * OUTLINE_SIDE) / Math.min(clip.width, clip.height));
-  await runTool(
-    'ffmpeg',
-    ['-v', 'error', '-nostdin', '-y', '-protocol_whitelist', 'file', '-threads', '2', '-i', clip.file,
-      '-filter_complex',
-      `split=3[a][b][c];[a]scale=${width}:${height}:flags=area,format=gray[gray];` +
-        `[b]scale=${COLOR_SIDE}:${COLOR_SIDE}:flags=area,format=rgb24[color];` +
-        `[c]scale=${outlineWidth}:${outlineHeight}:flags=area,format=gbrp,extractplanes=r+g+b[r][g][b1];` +
-        '[r][g]blend=all_mode=lighten[rg];[rg][b1]blend=all_mode=lighten,format=gray[outline]',
-      '-map', '[gray]', '-f', 'rawvideo', gray, '-map', '[color]', '-f', 'rawvideo', color,
-      '-map', '[outline]', '-f', 'rawvideo', outline],
-    { outputBytes: MAX_BYTES, ...limits },
+  const even = (value: number) => Math.round((value * OUTLINE_SIDE) / Math.min(clip.width, clip.height) / 2) * 2;
+  const outlines = { width: even(clip.width), height: even(clip.height) };
+
+  // One after the other, and each file goes as soon as it is read. For a long clip they are large.
+  const read = async (filter: string, size: number) => {
+    const file = join(folder, 'frames.raw');
+    await runTool(
+      'ffmpeg',
+      ['-v', 'error', '-nostdin', '-y', '-protocol_whitelist', 'file', '-threads', '2', '-i', clip.file,
+        '-filter_complex', `${filter}[out]`, '-map', '[out]', '-f', 'rawvideo', file],
+      { outputBytes: MAX_BYTES, ...limits },
+    );
+    const frames = await split(file, size);
+    await rm(file);
+    return frames;
+  };
+  const images = await read(`scale=${width}:${height}:flags=area,format=gray`, width * height);
+  const colors = await read(`scale=${COLOR_SIDE}:${COLOR_SIDE}:flags=area,format=rgb24`, COLOR_SIDE * COLOR_SIDE * 3);
+  const edges = await read(
+    `scale=${outlines.width}:${outlines.height}:flags=area,format=gbrp,extractplanes=r+g+b[r][g][b];` +
+      '[r][g]blend=all_mode=lighten[rg];[rg][b]blend=all_mode=lighten,format=gray',
+    outlines.width * outlines.height,
   );
-  const [images, colors, outlines] = await Promise.all([
-    split(gray, width * height),
-    split(color, COLOR_SIDE * COLOR_SIDE * 3),
-    split(outline, outlineWidth * outlineHeight),
-  ]);
-  return { width, height, fps: clip.fps, images, colors, outlines: { width: outlineWidth, height: outlineHeight, images: outlines } };
+  return { width, height, fps: clip.fps, images, colors, outlines: { ...outlines, images: edges } };
 }

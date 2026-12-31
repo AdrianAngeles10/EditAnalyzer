@@ -322,11 +322,23 @@ function colorDifference(a: Uint8Array, b: Uint8Array): number {
   return (sum * 3) / (a.length * 2);
 }
 
+const REMEMBERED = 32;
+
+/** Keeps the latest results only. For every frame of a long clip they would not fit in memory. */
+function remember<T>(make: (i: number) => T): (i: number) => T {
+  const known = new Map<number, T>();
+  return (i) => {
+    const value = known.get(i) ?? make(i);
+    known.delete(i);
+    known.set(i, value);
+    if (known.size > REMEMBERED) known.delete(known.keys().next().value!);
+    return value;
+  };
+}
+
 export function createComparer({ width, height, images, colors }: Frames) {
-  const small: (Small | undefined)[] = [];
-  const fine: (Float32Array | undefined)[] = [];
-  const smallOf = (i: number) => (small[i] ??= shrink(images[i]!, width, height));
-  const fineOf = (i: number) => (fine[i] ??= details(images[i]!, width, height));
+  const smallOf = remember((i) => shrink(images[i]!, width, height));
+  const fineOf = remember((i) => details(images[i]!, width, height));
   const fullOf = (i: number): Small => ({ width, height, pixels: images[i]! });
 
   return (from: number, to: number): Comparison => {
