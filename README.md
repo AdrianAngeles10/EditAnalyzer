@@ -102,9 +102,13 @@ After changing code in `backend/`, run `docker compose up -d --build --wait` to 
 
 ## Recognizing effects in clips
 
-After a clip is processed, the worker looks for cuts, one-framers, flashes, shakes, zooms, slides and
-spins. It measures how the picture changes and moves from frame to frame. It cannot tell which
+After a clip is processed, the worker looks for cuts, one-framers, flashes, shakes, zooms, slides,
+spins, 3D turns, two pictures at once and black frames. It measures how the picture changes and moves from frame to frame. It cannot tell which
 software or settings were used, and it does not recognize overlays, text or color effects.
+
+Pictures that hang on black like cards are found by their edges. Their four corners give the X, Y and Z
+rotation, assuming the standard camera of After Effects. Where one card covers the edge of another, or
+goes past the frame, part of that is a guess. On other backgrounds, cards are not found.
 
 The website plays the same movement with plain boxes next to the clip, and copies it as keyframes that
 can be pasted onto a layer in After Effects.
