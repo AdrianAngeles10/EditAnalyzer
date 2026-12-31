@@ -1,9 +1,10 @@
-import type { ClipAnalysis, FindingType } from '../../../frontend/src/api/types.ts';
+import type { Card, ClipAnalysis, FindingType } from '../../../frontend/src/api/types.ts';
+import { compareCards, findCards, steadyTurns } from './cards.ts';
 import type { Frames } from './frames.ts';
 import { createComparer, type Comparison, type Motion } from './motion.ts';
 import { followPicture } from './track.ts';
 
-export const FINDING_TYPES: FindingType[] = ['CUT', 'ONE_FRAMER', 'FLASH', 'SHAKE', 'ZOOM', 'SLIDE', 'SPIN'];
+export const FINDING_TYPES: FindingType[] = ['CUT', 'ONE_FRAMER', 'FLASH', 'SHAKE', 'ZOOM', 'SLIDE', 'SPIN', 'TURN', 'PAIR', 'BLACK'];
 
 interface Span {
   start: number;
@@ -13,11 +14,34 @@ interface Span {
 const ONE_FRAMER_SECONDS = 0.04;
 const FLASH_SECONDS = 0.5;
 
+/** How alike two cards look when they show the same picture. */
+const SAME_CARD = 0.65;
+const OTHER_CARD = 0.25;
+
+/** How alike the colors of a frame and their places are when it is the same picture, only blurred. */
+const SAME_COLORS = 0.66;
+/** The same for all of a dark clip, where it has to be more certain. */
+const SAME_DARK = 0.84;
+
 /** Two pictures that show different things. */
 const different = ({ alike, motion }: Comparison) => alike < (motion ? 0.25 : 0.45);
 
 /** Also notices when the shapes stay in place but all colors change at once. */
 const unrelated = (step: Comparison) => different(step) || (step.alike < 0.7 && step.colorChange > 20);
+
+/** Compares where the colors are, whatever the brightness, from -1 to 1. Blur hardly changes that. */
+function colorsAlike({ colors }: Frames) {
+  const level = (i: number) => {
+    const roots = Float32Array.from(colors[i]!, Math.sqrt);
+    const mean = roots.reduce((sum, value) => sum + value, 0) / roots.length;
+    const length = Math.sqrt(roots.reduce((sum, value) => sum + (value - mean) ** 2, 0)) || 1;
+    return roots.map((value) => (value - mean) / length);
+  };
+  return (from: number, to: number) => {
+    const other = level(to);
+    return level(from).reduce((sum, value, i) => sum + value * other[i]!, 0);
+  };
+}
 
 function brightness(image: Uint8Array) {
   let sum = 0;
@@ -33,17 +57,49 @@ function brightness(image: Uint8Array) {
 export function analyze(frames: Frames): ClipAnalysis {
   const { fps, images } = frames;
   const count = images.length;
-  if (count < 2) return { findings: [], track: images.map(() => [0, 0, 1, 0, 1]) };
-  const compare = createComparer(frames);
+  if (count < 2) return { findings: [], track: images.map(() => [0, 0, 1, 0, 1]), cards: images.map(() => []) };
+  const found = findCards(frames.outlines);
+  const { black } = found;
+  const dark = isDark(images);
+  const compareWhole = createComparer(dark ? brighten(frames) : frames);
+  const alikeInColor = colorsAlike(frames);
+  const compareFaces = compareCards(frames.outlines, found.cards);
+  // A card that swings around looks like another picture, until both are seen straight from the front.
+  const compare = (from: number, to: number): Comparison => {
+    const whole = compareWhole(from, to);
+    const face = compareFaces(from, to);
+    const plain = [from, to].every((i) => {
+      const turn = found.cards[i]!.length === 1 && found.cards[i]![0]!.turn;
+      return turn && Math.max(Math.abs(turn.rx), Math.abs(turn.ry)) < 30;
+    });
+    // Cards of the same shape have the same edges, which can hide that the pictures on them differ.
+    if (plain && face !== null && face < OTHER_CARD) return { ...whole, alike: 0 };
+    if (unrelated(whole) && face !== null && face > SAME_CARD) return { ...whole, alike: face, colorChange: 0 };
+    // Details drown in the dark, so there the colors decide.
+    const color = dark && unrelated(whole) ? alikeInColor(from, to) : 0;
+    return color > SAME_DARK ? { ...whole, alike: color, colorChange: 0 } : whole;
+  };
   const steps: Comparison[] = [{ motion: null, alike: 1, colorChange: 0 }];
   for (let i = 1; i < count; i++) steps.push(compare(i - 1, i));
 
-  const flashes = findFlashes(images, steps, fps);
-  const { cuts, oneFramers } = findCuts(steps, flashes, compare, count, fps);
+  // Each ends at the first frame that is not black, or after the last one.
+  const blacks = spansOf(black, (value) => value);
+  const inBlack = (i: number) => blacks.some(({ start, end }) => i >= start && i <= end);
+  const flashes = findFlashes(images, steps, fps).filter(({ start }) => !inBlack(start));
+  const { cuts, oneFramers } = findCuts(steps, flashes, blacks, compare, alikeInColor, count, fps);
+
+  const cards = steadyTurns(found.cards, cuts.map(({ start }) => start), frames.outlines.width);
 
   // Movement is unknown where the picture jumps to something else or is covered by a flash.
   const motions = steps.map((step, i) =>
-    unrelated(step) || flashes.some(({ start, end }) => i >= start && i <= end) ? null : step.motion,
+    unrelated(step) || inBlack(i) || flashes.some(({ start, end }) => i >= start && i <= end)
+      ? null
+      : i > 0
+        ? (cardMotion(cards[i - 1]!, cards[i]!) ?? step.motion)
+        : step.motion,
+  );
+  const turns = steps.map((step, i) =>
+    i === 0 || unrelated(step) || inBlack(i) ? null : cardTurn(cards[i - 1]!, cards[i]!),
   );
   const spans: Record<FindingType, Span[]> = {
     CUT: cuts,
@@ -53,6 +109,23 @@ export function analyze(frames: Frames): ClipAnalysis {
     ZOOM: findRuns(motions, fps, ({ scale }) => [Math.log(scale), 0], { slowest: 0.15, total: 0.1, turns: true }),
     SLIDE: findRuns(motions, fps, ({ x, y }) => [x, y], { slowest: 0.2, total: 0.2, turns: false }),
     SPIN: findRuns(motions, fps, ({ angle }) => [angle, 0], { slowest: 0.25, total: 0.2, turns: false }),
+    TURN: findRuns(turns, fps, (turn) => turn, { slowest: 60, total: 18, turns: true }).flatMap((span) =>
+      splitAt(span, cuts),
+    ),
+    PAIR: spansOf(cards, (list) => list.length > 1)
+      .flatMap((span) => splitAt(span, cuts))
+      // Black frames in between do not end it, as long as the same pictures come back.
+      .reduce<Span[]>((spans, span) => {
+        const last = spans.at(-1);
+        const goesOn =
+          last &&
+          blacks.some(({ start, end }) => start <= last.end && end >= span.start) &&
+          !cuts.some(({ start }) => start > last.start && start <= span.start);
+        if (goesOn) last.end = span.end;
+        else spans.push(span);
+        return spans;
+      }, []),
+    BLACK: blacks,
   };
   const findings = FINDING_TYPES.flatMap((type) =>
     spans[type].map(({ start, end }) => ({
@@ -62,7 +135,59 @@ export function analyze(frames: Frames): ClipAnalysis {
       endMs: Math.floor((end * 1000) / fps),
     })),
   ).sort((a, b) => a.startMs - b.startMs || FINDING_TYPES.indexOf(a.type) - FINDING_TYPES.indexOf(b.type));
-  return { findings, track: followPicture(steps, compare, { cuts, oneFramers, flashes }) };
+  return { findings, track: followPicture(steps, compare, { cuts, oneFramers, flashes: [...flashes, ...blacks] }), cards };
+}
+
+function isDark(images: Uint8Array[]) {
+  const means = images.map((image) => brightness(image).mean).sort((a, b) => a - b);
+  return means[Math.floor(means.length / 2)]! < 40;
+}
+
+/** Lifts a dark clip, so that there is something to compare in it. */
+function brighten(frames: Frames): Frames {
+  const lifted = Uint8Array.from({ length: 256 }, (_, value) => Math.sqrt(value / 255) * 255);
+  return { ...frames, images: frames.images.map((image) => image.map((value) => lifted[value]!)) };
+}
+
+/** Where something stays true for a while. */
+function spansOf<T>(items: T[], isTrue: (item: T) => boolean): Span[] {
+  const spans: Span[] = [];
+  items.forEach((item, i) => {
+    if (!isTrue(item)) return;
+    if (i > 0 && isTrue(items[i - 1]!)) spans.at(-1)!.end = i + 1;
+    else spans.push({ start: i, end: i + 1 });
+  });
+  return spans;
+}
+
+const splitAt = ({ start, end }: Span, cuts: Span[]): Span[] => {
+  const at = [start, ...cuts.map((cut) => cut.start).filter((i) => i > start && i < end), end];
+  return at.slice(1).map((next, i) => ({ start: at[i]!, end: next }));
+};
+
+/** How a card moved, measured by its corners. With two cards it is the movement they share. */
+function cardMotion(before: Card[], after: Card[]): Motion | null {
+  if (!before.length || before.length !== after.length) return null;
+  const moves = before.map(({ turn: a }, i) => {
+    const b = after[i]!.turn;
+    // Where a card stands on its edge, its size and place say little.
+    if (!a || !b || Math.max(Math.abs(a.ry), Math.abs(b.ry), Math.abs(a.rx), Math.abs(b.rx)) > 40) return null;
+    return { x: b.x - a.x, y: b.y - a.y, scale: b.scale / a.scale, angle: ((b.rz - a.rz) * Math.PI) / 180 };
+  });
+  if (moves.some((move) => !move)) return null;
+  const mean = (part: keyof Motion) => moves.reduce((sum, move) => sum + move![part], 0) / moves.length;
+  return { x: mean('x'), y: mean('y'), scale: mean('scale'), angle: mean('angle') };
+}
+
+/** How many degrees a card turned around X and Y. */
+function cardTurn(before: Card[], after: Card[]): [number, number] | null {
+  if (!before.length || before.length !== after.length) return null;
+  let most: [number, number] = [0, 0];
+  for (const [i, { turn: a }] of before.entries()) {
+    const b = after[i]!.turn;
+    if (a && b && Math.hypot(b.rx - a.rx, b.ry - a.ry) > Math.hypot(...most)) most = [b.rx - a.rx, b.ry - a.ry];
+  }
+  return most;
 }
 
 /** A sudden jump in brightness that washes out the picture and then fades away. */
@@ -101,15 +226,18 @@ function findFlashes(images: Uint8Array[], steps: Comparison[], fps: number): Sp
 function findCuts(
   steps: Comparison[],
   flashes: Span[],
+  blacks: Span[],
   compare: (from: number, to: number) => Comparison,
+  alikeInColor: (from: number, to: number) => number,
   count: number,
   fps: number,
 ) {
   // A flash hides whether there is a cut below it, so it is one wide jump from its start to its end.
+  const hidden = [...flashes, ...blacks];
   const jumps = [
-    ...flashes.map(({ start, end }) => ({ at: start, next: end })),
+    ...hidden.map(({ start, end }) => ({ at: start, next: end })),
     ...steps.flatMap((step, i) =>
-      i > 0 && unrelated(step) && !flashes.some(({ start, end }) => i >= start && i <= end) ? [{ at: i, next: i }] : [],
+      i > 0 && unrelated(step) && !hidden.some(({ start, end }) => i >= start && i <= end) ? [{ at: i, next: i }] : [],
     ),
   ].sort((a, b) => a.at - b.at);
 
@@ -124,7 +252,7 @@ function findCuts(
       const start = jumps[last]!.next;
       // Between two one-framers the real picture can also be there for a single frame.
       const goesOn = [jumps[first]!.at - 1, jumps[last + 1]!.next].some(
-        (i) => i >= 0 && i < count && last > first && !unrelated(compare(start, i)),
+        (i) => i >= 0 && i < count && (!unrelated(compare(start, i)) || alikeInColor(start, i) > SAME_COLORS),
       );
       if (!goesOn) oneFramers.push({ start, end: jumps[last + 1]!.at });
       last++;
@@ -132,7 +260,9 @@ function findCuts(
     const before = jumps[first]!.at - 1;
     const { at, next } = jumps[last]!;
     const plain = first === last && at === next;
-    if (before >= 0 && next < count && (plain || unrelated(compare(before, next)))) cuts.push({ start: at, end: at + 1 });
+    // After black frames, the cut is where the new picture shows.
+    const cut = blacks.some(({ start }) => start === at) ? jumps[first]!.next : at;
+    if (before >= 0 && next < count && (plain || unrelated(compare(before, next)))) cuts.push({ start: cut, end: cut + 1 });
     first = last;
   }
   return { cuts, oneFramers };
@@ -180,10 +310,10 @@ interface RunRules {
 }
 
 /** Movement that keeps going the same way for a while. */
-function findRuns(
-  motions: (Motion | null)[],
+function findRuns<T>(
+  motions: (T | null)[],
   fps: number,
-  measure: (motion: Motion) => [number, number],
+  measure: (motion: T) => [number, number],
   { slowest, total, turns }: RunRules,
 ): Span[] {
   const pause = Math.max(1, Math.round(fps * 0.05));

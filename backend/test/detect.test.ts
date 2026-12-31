@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { project, turnOf } from '../src/analysis/cards.ts';
 import { analyze } from '../src/analysis/detect.ts';
 import type { Frames } from '../src/analysis/frames.ts';
 
@@ -53,6 +54,7 @@ function look(images: Uint8Array[]) {
     fps: FPS,
     images,
     colors: images.map(() => new Uint8Array(432)),
+    outlines: { width: WIDTH, height: HEIGHT, images },
   };
   return analyze(frames);
 }
@@ -150,5 +152,69 @@ describe('the track', () => {
     expect(track).toHaveLength(31);
     expect(track[10]).toEqual([0, 0, 1, 0, 0]);
     expect(track.filter((_, i) => i !== 10)).toEqual(times(30, () => still));
+  });
+});
+
+describe('cards', () => {
+  type Pose = Parameters<typeof project>[0];
+  const SHAPE = 1.2;
+
+  /** Draws cards on black, each with a pattern of its own. */
+  function draw(poses: Pose[], seeds = [1, 2]) {
+    const image = new Uint8Array(WIDTH * HEIGHT);
+    poses.forEach((pose, k) => {
+      const corners = project(pose, SHAPE).map((value) => value * WIDTH);
+      const area = (a: number, b: number, x: number, y: number) =>
+        (corners[b]! - corners[a]!) * (y - corners[a + 1]!) - (corners[b + 1]! - corners[a + 1]!) * (x - corners[a]!);
+      for (let i = 0; i < image.length; i++) {
+        const x = (i % WIDTH) + 0.5 - WIDTH / 2;
+        const y = Math.floor(i / WIDTH) + 0.5 - HEIGHT / 2;
+        const sides = [area(0, 2, x, y), area(2, 4, x, y), area(4, 6, x, y), area(6, 0, x, y)];
+        if (sides.some((side) => side < 0)) continue;
+        // Follows the card, so that the same card stays the same picture.
+        const u = sides[3]! / (sides[3]! + sides[1]!);
+        const v = sides[0]! / (sides[0]! + sides[2]!);
+        image[i] = 90 + 60 * Math.sin(u * 9 * seeds[k]! + 1) * Math.cos(v * 7 + 2 * seeds[k]!);
+      }
+    });
+    return image;
+  }
+  const rest: Pose = [0, 0, 0.6, 0, 0, 8];
+  const black = () => new Uint8Array(WIDTH * HEIGHT);
+
+  it('calculates the angles back from the corners', () => {
+    const pose: Pose = [0.1, -0.05, 0.5, 12, -48, 9];
+    const flat = project(pose, SHAPE).map((value) => value * WIDTH);
+    const quad = [0, 2, 4, 6].map((i) => [flat[i]!, flat[i + 1]!] as const) as Parameters<typeof turnOf>[0];
+    const turn = turnOf(quad, WIDTH)!;
+    expect([turn.x, turn.y, turn.scale, turn.rx, turn.ry, turn.rz].map((v) => Math.round(v * 1000) / 1000)).toEqual(pose);
+    expect(turn.shape).toBeCloseTo(SHAPE);
+  });
+
+  it('finds a card that swings in, without a cut', () => {
+    const swing = [60, 38, 22, 11, 5, 2];
+    const { findings, cards } = look(times(24, (i) => draw([[0, 0, 0.6, 0, swing[i] ?? 0, 8]])));
+    expect(findings.map(({ type }) => type)).toEqual(['TURN']);
+    expect(cards[20]).toHaveLength(1);
+    expect(Math.abs(cards[1]![0]!.turn!.ry - 38)).toBeLessThan(5);
+    expect(Math.abs(cards[20]![0]!.turn!.rz - 8)).toBeLessThan(1);
+  });
+
+  it('finds two cards that touch', () => {
+    const pair: Pose[] = [[-0.21, 0, 0.4, 0, 0, -10], [0.21, 0, 0.4, 0, 0, 8]];
+    const { findings, cards } = look(times(12, () => draw(pair)));
+    expect(findings).toEqual([{ type: 'PAIR', startMs: 0, endMs: ms(12) }]);
+    expect(cards[5]!.map(({ turn }) => Math.round(turn!.rz / 2) * 2)).toEqual([-10, 8]);
+  });
+
+  it('finds black frames, and only a cut when another picture follows', () => {
+    const same = [...times(10, () => draw([rest])), black(), ...times(10, () => draw([rest]))];
+    expect(find(same)).toEqual([{ type: 'BLACK', startMs: ms(10), endMs: ms(11) }]);
+    const other = [...times(10, () => draw([rest])), black(), ...times(10, () => draw([rest], [5]))];
+    expect(types(other)).toEqual(['BLACK', 'CUT']);
+  });
+
+  it('has no cards when the picture fills the frame', () => {
+    expect(look(times(5, () => one())).cards).toEqual(times(5, () => []));
   });
 });

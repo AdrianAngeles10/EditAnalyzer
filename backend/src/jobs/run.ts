@@ -163,7 +163,7 @@ export async function runNextJob({
     try {
       const file = join(folder, 'clip.mp4');
       await storage.downloadMedia(clip.playback_key, file, MAX_CLIP_BYTES * 2);
-      const { findings, track } = await analyzeClip(
+      const { findings, track, cards } = await analyzeClip(
         { file, width: clip.width, height: clip.height, fps: clip.fps_num / clip.fps_den },
         folder,
       );
@@ -176,9 +176,9 @@ export async function runNextJob({
           [mediaId, findings.map(({ type }) => type), findings.map(({ startMs }) => startMs), findings.map(({ endMs }) => endMs)],
         );
         await client.query(
-          `insert into clip_tracks (media_id, frames) values ($1, $2)
-           on conflict (media_id) do update set frames = excluded.frames`,
-          [mediaId, JSON.stringify(track)],
+          `insert into clip_tracks (media_id, frames, cards) values ($1, $2, $3)
+           on conflict (media_id) do update set frames = excluded.frames, cards = excluded.cards`,
+          [mediaId, JSON.stringify(track), JSON.stringify(cards)],
         );
         await client.query(`update media_assets set analysis_status = 'DONE' where id = $1`, [mediaId]);
       });

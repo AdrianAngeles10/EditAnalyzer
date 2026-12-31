@@ -54,7 +54,7 @@ export type UploadProblem =
   /** Something on our side went wrong. The only problem where trying again can help. */
   | 'TEMPORARY';
 
-export type FindingType = 'CUT' | 'ONE_FRAMER' | 'FLASH' | 'SHAKE' | 'ZOOM' | 'SLIDE' | 'SPIN';
+export type FindingType = 'CUT' | 'ONE_FRAMER' | 'FLASH' | 'SHAKE' | 'ZOOM' | 'SLIDE' | 'SPIN' | 'TURN' | 'PAIR' | 'BLACK';
 
 /** Something that was recognized in a clip. */
 export interface Finding {
@@ -70,10 +70,35 @@ export interface Finding {
  */
 export type TrackFrame = [x: number, y: number, scale: number, angle: number, measured: 0 | 1];
 
+/** A picture that hangs in the dark like a card. */
+export interface Card {
+  /** x and y of the four corners from the middle, clockwise from the top left, as parts of the width. */
+  corners: number[];
+  /** How it is turned in 3D, or null when too little of it is in the frame to tell. */
+  turn: CardTurn | null;
+}
+
+/** In the terms of After Effects: a layer at a depth of zero, seen by the standard camera. */
+export interface CardTurn {
+  /** From the middle, as parts of the frame's width. */
+  x: number;
+  y: number;
+  /** The card's width as a part of the frame's width. */
+  scale: number;
+  /** The card's height divided by its width. */
+  shape: number;
+  /** Degrees. */
+  rx: number;
+  ry: number;
+  rz: number;
+}
+
 /** Everything that was recognized in a clip, with one track entry for each frame. */
 export interface ClipAnalysis {
   findings: Finding[];
   track: TrackFrame[];
+  /** The cards in each frame. Empty where the picture fills the frame, and in black frames. */
+  cards: Card[][];
 }
 
 /** NONE means that nobody has looked yet. */

@@ -39,7 +39,7 @@ beforeEach(async () => {
   ownerId = rows[0].id;
   for (const mock of [...Object.values(storage), process, processImage, analyzeClip]) mock.mockReset();
   for (const mock of Object.values(storage)) mock.mockResolvedValue(undefined);
-  analyzeClip.mockResolvedValue({ findings: [], track: [] });
+  analyzeClip.mockResolvedValue({ findings: [], track: [], cards: [] });
   process.mockResolvedValue({
     playbackFile: 'a', previewFile: 'b', posterFile: 'c',
     durationMs: 3000, fpsNum: 30, fpsDen: 1, width: 720, height: 1280,
@@ -135,14 +135,14 @@ describe('looking for effects', () => {
     analyzeClip.mockResolvedValue({ findings: [
       { type: 'CUT', startMs: 500, endMs: 533 },
       { type: 'SHAKE', startMs: 900, endMs: 1300 },
-    ], track: [[0.1, 0, 1, 0, 1]] });
+    ], track: [[0.1, 0, 1, 0, 1]], cards: [[]] });
     await run();
     expect(await clip(id)).toMatchObject({ status: 'READY', analysis_status: 'WAITING' });
     await run();
     expect(analyzeClip.mock.calls[0]![0]).toMatchObject({ width: 720, height: 1280, fps: 30 });
     expect((await clip(id)).analysis_status).toBe('DONE');
-    expect((await pool.query('select frames from clip_tracks where media_id = $1', [id])).rows).toEqual([
-      { frames: [[0.1, 0, 1, 0, 1]] },
+    expect((await pool.query('select frames, cards from clip_tracks where media_id = $1', [id])).rows).toEqual([
+      { frames: [[0.1, 0, 1, 0, 1]], cards: [[]] },
     ]);
     expect(await findings(id)).toEqual([
       { type: 'CUT', start_ms: 500, end_ms: 533 },

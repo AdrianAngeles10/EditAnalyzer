@@ -2,7 +2,7 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { z } from 'zod';
-import type { Finding, FindingType, TrackFrame } from '../../../frontend/src/api/types.ts';
+import type { Card, Finding, FindingType, TrackFrame } from '../../../frontend/src/api/types.ts';
 import { processClip } from '../media/process-clip.ts';
 import { analyze, FINDING_TYPES } from './detect.ts';
 import { readFrames } from './frames.ts';
@@ -23,6 +23,7 @@ const clips = z
     z.object({
       file: z.string(),
       motion: z.array(z.tuple([z.number(), z.number(), z.number(), z.number()])).optional(),
+      cards: z.array(z.array(z.object({ corners: z.array(z.number()), turn: z.array(z.number()) }))).optional(),
       effects: z.array(z.object({ type: z.string(), startMs: z.number(), endMs: z.number() })),
     }),
   )
@@ -69,13 +70,34 @@ function checkTrack(real: Place[], track: TrackFrame[], effects: { type: string;
   }
 }
 
+const cardErrors = { corner: [] as number[], turn: [[], [], []] as number[][], wrongCount: 0, frames: 0 };
+
+/** Compares the cards in every frame with the real ones. */
+function checkCards(real: { corners: number[]; turn: number[] }[][], found: Card[][]) {
+  for (const [i, list] of real.entries()) {
+    cardErrors.frames++;
+    if (list.length !== found[i]?.length) {
+      cardErrors.wrongCount++;
+      continue;
+    }
+    for (const [k, card] of list.entries()) {
+      const { corners, turn } = found[i]![k]!;
+      for (let c = 0; c < 8; c += 2) {
+        cardErrors.corner.push(Math.hypot(corners[c]! - card.corners[c]!, corners[c + 1]! - card.corners[c + 1]!) * 1080);
+      }
+      if (turn) [turn.rx, turn.ry, turn.rz].forEach((angle, a) => cardErrors.turn[a]!.push(Math.abs(angle - card.turn[a]!)));
+    }
+  }
+}
+
 const totals = new Map(FINDING_TYPES.map((type) => [type, { real: 0, found: 0, wrong: 0 }]));
 for (const clip of clips) {
   const work = await mkdtemp(join(tmpdir(), 'score-'));
   try {
     const { playbackFile, width, height, fpsNum, fpsDen } = await processClip(join(folder, clip.file), work);
     const frames = await readFrames({ file: playbackFile, width, height, fps: fpsNum / fpsDen }, work);
-    const { findings: extra, track } = analyze(frames);
+    const { findings: extra, track, cards } = analyze(frames);
+    if (clip.cards) checkCards(clip.cards, cards);
     if (clip.motion) checkTrack(clip.motion, track, clip.effects);
     const missed = [];
     for (const real of clip.effects) {
@@ -106,12 +128,18 @@ for (const [type, { real, found, wrong }] of totals) {
   console.log(`${type.padEnd(11)} found ${found} of ${real}, and ${wrong} that are not there`);
 }
 
+const part = (values: number[], share: number) => values.toSorted((a, b) => a - b)[Math.floor(values.length * share)]!;
+const show = (values: number[], unit: string) =>
+  `half within ${part(values, 0.5).toFixed(1)}${unit}, 9 of 10 within ${part(values, 0.9).toFixed(1)}${unit}`;
 if (errors.position.length) {
-  const part = (values: number[], share: number) => values.toSorted((a, b) => a - b)[Math.floor(values.length * share)]!;
-  const show = (values: number[], unit: string) =>
-    `half within ${part(values, 0.5).toFixed(1)}${unit}, 9 of 10 within ${part(values, 0.9).toFixed(1)}${unit}`;
   console.log(`\nMovement in ${errors.position.length} moving frames (${unmeasured} more could not be measured)`);
   console.log(`Position in a 1080 wide clip: ${show(errors.position, ' px')}`);
   console.log(`Scale: ${show(errors.scale, '%')}`);
   console.log(`Rotation: ${show(errors.angle, ' degrees')}`);
+}
+if (cardErrors.frames) {
+  const { frames, wrongCount, corner, turn } = cardErrors;
+  console.log(`\nCards: the right number in ${frames - wrongCount} of ${frames} frames`);
+  console.log(`Corners in a 1080 wide clip: ${show(corner, ' px')}`);
+  for (const [i, axis] of ['X', 'Y', 'Z'].entries()) console.log(`${axis} rotation: ${show(turn[i]!, ' degrees')}`);
 }

@@ -29,7 +29,10 @@ export const FINDINGS: Record<FindingType, About> = {
     search: 'slide pan',
   },
   SPIN: { label: 'Spin', plural: 'Spins', text: 'The picture turns.', search: 'spin rotation' },
+  TURN: { label: '3D turn', plural: '3D turns', text: 'A picture turns in 3D, like a card.', search: '3d rotation card' },
+  PAIR: { label: 'Two pictures', plural: 'Two pictures', text: 'Two pictures are on screen at once.', search: 'two pictures side by side' },
   FLASH: { label: 'Flash', plural: 'Flashes', text: 'The picture lights up and fades back.', search: 'flash' },
+  BLACK: { label: 'Black frames', plural: 'Black frames', text: 'The screen goes black for a moment.', search: 'black frames blink' },
   CUT: { label: 'Cut', plural: 'Cuts', text: 'The picture changes to something else.' },
 };
 
