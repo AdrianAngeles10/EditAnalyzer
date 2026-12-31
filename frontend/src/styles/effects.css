@@ -23,6 +23,14 @@
   align-self: stretch;
   min-height: 19rem;
   overflow: hidden;
+  cursor: grab;
+  user-select: none;
+  /* Swiping up and down on a phone still scrolls the page. */
+  touch-action: pan-y;
+}
+
+.moving-card:active {
+  cursor: grabbing;
 }
 
 .moving-card svg {
