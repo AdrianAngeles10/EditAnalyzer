@@ -587,6 +587,18 @@ button.primary {
   --label: var(--transition);
 }
 
+[data-finding='TURN'] {
+  --label: #8ed081;
+}
+
+[data-finding='PAIR'] {
+  --label: #d9b48f;
+}
+
+[data-finding='BLACK'] {
+  --label: #83898e;
+}
+
 [data-finding='SPIN'] {
   --label: #8fc7f2;
 }

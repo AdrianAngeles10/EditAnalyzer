@@ -550,7 +550,7 @@ it('shows what was found in a clip, jumps to it and filters by kind', async () =
     { type: 'ONE_FRAMER', startMs: 2000, endMs: 2033 },
   ];
   const track = Array.from({ length: 90 }, (_, i) => (i >= 30 && i < 45 ? [0.1, -0.05, 1.2, 0, 1] : [0, 0, 1, 0, 1]));
-  answer('GET', '/api/media/c1/analysis', () => json({ findings: items, track }));
+  answer('GET', '/api/media/c1/analysis', () => json({ findings: items, track, cards: [] }));
   openClip({ analysis: 'DONE' });
   await userEvent.click(await screen.findByRole('button', { name: 'Shake at 1.00s' }));
   expect(screen.getByText(/^Frame 30 of 89/)).toBeInTheDocument();
@@ -575,7 +575,7 @@ it('offers to look for effects in a clip from before', async () => {
 
 it('copies the movement for After Effects', async () => {
   const visitor = userEvent.setup();
-  answer('GET', '/api/media/c1/analysis', () => json({ findings: [], track: Array(90).fill([0.1, 0, 1, 0, 1]) }));
+  answer('GET', '/api/media/c1/analysis', () => json({ findings: [], track: Array(90).fill([0.1, 0, 1, 0, 1]), cards: [] }));
   openClip({ analysis: 'DONE' });
   await visitor.click(await screen.findByRole('button', { name: 'Copy keyframes for After Effects' }));
   expect(await screen.findByText(/^Copied/)).toBeInTheDocument();
@@ -583,7 +583,7 @@ it('copies the movement for After Effects', async () => {
 });
 
 it('shows the result of an upload on the same page', async () => {
-  answer('GET', '/api/media/c1/analysis', () => json({ findings: [], track: [] }));
+  answer('GET', '/api/media/c1/analysis', () => json({ findings: [], track: [], cards: [] }));
   const router = openClip({ analysis: 'WAITING' });
   expect(await screen.findByText(/Looking for effects/)).toBeInTheDocument();
   expect(screen.getByLabelText('Describe what you see')).toBeInTheDocument();
@@ -594,4 +594,21 @@ it('shows the result of an upload on the same page', async () => {
 it('asks visitors to log in before uploading', async () => {
   open('/');
   expect(await screen.findByRole('link', { name: 'Log in to upload an edit' })).toHaveAttribute('href', '/login?next=%2F');
+});
+
+it('shows two cards as two boxes, each with its own turn', async () => {
+  const card = (x: number, ry: number) => ({
+    corners: [x - 0.1, -0.2, x + 0.1, -0.2, x + 0.1, 0.2, x - 0.1, 0.2],
+    turn: { x, y: 0, scale: 0.2, shape: 2, rx: 0, ry, rz: 5 },
+  });
+  const cards = Array(90).fill([card(-0.2, 30), card(0.2, -40)]);
+  const findings = [{ type: 'PAIR', startMs: 0, endMs: 3000 }];
+  answer('GET', '/api/media/c1/analysis', () => json({ findings, track: [], cards }));
+  openClip({ analysis: 'DONE' });
+  const boxes = await screen.findByRole('img', { name: 'The same movement with plain boxes' });
+  expect(boxes.querySelectorAll('[data-scene="cards"] > g')).toHaveLength(2);
+  expect(screen.getByRole('row', { name: /^0 -216 px 0 px 20% 0° 30° 5°/ })).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Picture 2' }));
+  expect(screen.getByRole('row', { name: /^0 216 px 0 px 20% 0° -40° 5°/ })).toBeInTheDocument();
+  expect(screen.getByText(/make your layer 1080 × 2160 pixels/)).toBeInTheDocument();
 });

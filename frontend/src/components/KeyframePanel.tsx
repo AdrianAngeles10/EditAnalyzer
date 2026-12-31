@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import type { Clip, ClipAnalysis, Finding } from '../api/types';
 import { FINDINGS } from '../lib/findings';
 import { stepFrames } from '../lib/frames';
-import { copyRange, fixed, isMovement, toAfterEffects, toKeyframes } from '../lib/movement';
+import { cardShape, cardsIn, copyRange, fixed, isMovement, toAfterEffects, toCardKeyframes, toKeyframes } from '../lib/movement';
 
 const MAX_WIDTH = 8192;
 
@@ -21,10 +21,15 @@ export function KeyframePanel({ clip, analysis, finding, onWholeClip, frame }: P
   const [copied, setCopied] = useState<{ text: string; worked: boolean } | null>(null);
   const range = useMemo(() => copyRange(clip, analysis, finding), [clip, analysis, finding]);
   const validWidth = Number.isInteger(width) && width >= 16 && width <= MAX_WIDTH;
-  const keyframes = useMemo(
-    () => toKeyframes(analysis.track, range, validWidth ? width : clip.width),
-    [analysis.track, range, width, validWidth, clip.width],
-  );
+  const [picked, setPicked] = useState(0);
+  const count = useMemo(() => cardsIn(analysis.cards, range), [analysis.cards, range]);
+  const which = Math.min(picked, Math.max(0, count - 1));
+  const keyframes = useMemo(() => {
+    const size = validWidth ? width : clip.width;
+    return count > 0
+      ? toCardKeyframes(analysis.cards, range, which, size)
+      : toKeyframes(analysis.track, range, size);
+  }, [analysis, range, count, which, width, validWidth, clip.width]);
 
   if (finding && !isMovement(finding)) {
     const { first, last } = stepFrames(clip, finding);
@@ -60,6 +65,15 @@ export function KeyframePanel({ clip, analysis, finding, onWholeClip, frame }: P
           Show the whole clip
         </button>
       )}
+      {count > 1 && (
+        <div className="type-filter" role="group" aria-label="Picture">
+          {[0, 1].map((i) => (
+            <button key={i} type="button" aria-pressed={which === i} onClick={() => setPicked(i)}>
+              Picture {i + 1}
+            </button>
+          ))}
+        </div>
+      )}
       <label>
         Width of your composition
         <input
@@ -81,7 +95,13 @@ export function KeyframePanel({ clip, analysis, finding, onWholeClip, frame }: P
             ? 'Copied. In After Effects, click your layer, go to the frame where it should start and paste.'
             : 'Your browser blocked copying. Allow it for this site and try again.')}
       </p>
-      <p className="byline">Your layer should have the same shape as the clip and fill the composition.</p>
+      <p className="byline">
+        {count > 0
+          ? `This picture turns in 3D. Before you paste, make your layer ${width} × ${Math.round(
+              width * cardShape(analysis.cards, range, which),
+            )} pixels and turn on its 3D switch.`
+          : 'Your layer should have the same shape as the clip and fill the composition.'}
+      </p>
       <div className="keyframe-table" tabIndex={0} role="group" aria-label="Keyframe numbers">
         <table>
           <thead>
@@ -90,7 +110,9 @@ export function KeyframePanel({ clip, analysis, finding, onWholeClip, frame }: P
               <th scope="col">Right</th>
               <th scope="col">Down</th>
               <th scope="col">Scale</th>
-              <th scope="col">Rotation</th>
+              {count > 0 && <th scope="col">X turn</th>}
+              {count > 0 && <th scope="col">Y turn</th>}
+              <th scope="col">{count > 0 ? 'Z turn' : 'Rotation'}</th>
             </tr>
           </thead>
           <tbody>
@@ -103,6 +125,8 @@ export function KeyframePanel({ clip, analysis, finding, onWholeClip, frame }: P
                 <td>{fixed(keyframe.x, 0)} px</td>
                 <td>{fixed(keyframe.y, 0)} px</td>
                 <td>{fixed(keyframe.scale, 1)}%</td>
+                {keyframe.turn && <td>{fixed(keyframe.turn.x, 1)}°</td>}
+                {keyframe.turn && <td>{fixed(keyframe.turn.y, 1)}°</td>}
                 <td>{fixed(keyframe.rotation, 1)}°</td>
               </tr>
             ))}
