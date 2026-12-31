@@ -115,7 +115,7 @@ in the terms of After Effects: `x`, `y` and `scale` as parts of the frame's widt
 divided by width, and `rx`, `ry` and `rz` in degrees.
 
 To upload, `PUT` the file to `uploadUrl` within ten minutes. The link only accepts a file of exactly
-`sizeBytes`. A `CLIP` may be MP4, MOV or WebM, up to 15 seconds and 50 MB. A
+`sizeBytes`. A `CLIP` may be MP4, MOV or WebM, up to 60 seconds and 200 MB. A
 `CURVE_IMAGE` may be PNG, JPEG or WebP, up to 5 MB.
 
 The status goes from `AWAITING_UPLOAD` to `QUEUED`, `PROCESSING`, and then `READY` or `FAILED`. A failed

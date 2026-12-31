@@ -1,6 +1,6 @@
 import type { Upload, UploadKind, UploadProblem, UploadStatus } from '../api/types';
 
-export const MAX_MB: Record<UploadKind, number> = { CLIP: 50, CURVE_IMAGE: 5 };
+export const MAX_MB: Record<UploadKind, number> = { CLIP: 200, CURVE_IMAGE: 5 };
 
 export const STATUS_LABELS: Record<UploadStatus, string> = {
   AWAITING_UPLOAD: 'Uploading',
@@ -14,7 +14,7 @@ const PROBLEMS: Record<UploadProblem, string> = {
   NOT_A_VIDEO: 'This file is not a video. Export the clip as MP4, MOV or WebM.',
   NOT_A_PICTURE: 'This file is not a picture. Use a PNG, JPEG or WebP.',
   UNSUPPORTED: 'This kind of file is not supported. Export videos as H.264 in 4K or smaller.',
-  TOO_LONG: 'The clip is longer than 15 seconds. Cut it down to the effect.',
+  TOO_LONG: 'The clip is longer than 60 seconds. Cut it down to the part you want to show.',
   TOO_BIG: 'The file is too big.',
   UNREADABLE: 'The file is damaged. Export it again.',
   TEMPORARY: 'Something went wrong on our side. The file itself may be fine.',

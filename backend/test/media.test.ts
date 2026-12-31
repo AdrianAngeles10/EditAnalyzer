@@ -75,7 +75,7 @@ describe('uploading', () => {
   });
 
   it.each([
-    ['a clip over 50 MB', { sizeBytes: 50 * 1024 * 1024 + 1 }, 'sizeBytes'],
+    ['a clip over 200 MB', { sizeBytes: 200 * 1024 * 1024 + 1 }, 'sizeBytes'],
     ['an empty clip', { sizeBytes: 0 }, 'sizeBytes'],
     ['a missing promise about rights', { rightsConfirmed: false }, 'rightsConfirmed'],
     ['a picture over 5 MB', { kind: 'CURVE_IMAGE', sizeBytes: 5 * 1024 * 1024 + 1 }, 'sizeBytes'],

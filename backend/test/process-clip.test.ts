@@ -3,6 +3,7 @@ import { copyFileSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { analyzeClip } from '../src/analysis/analyze-clip.ts';
 import { runTool, ToolStoppedError } from '../src/media/ffmpeg.ts';
 import { pickFrameRate, processClip } from '../src/media/process-clip.ts';
 
@@ -73,17 +74,31 @@ describe.runIf(canRun)('processClip', { timeout: 60_000 }, () => {
     expect([clip.width % 2, clip.height % 2, clip.fpsNum]).toEqual([0, 0, 25]);
   });
 
-  it('allows 15 seconds and refuses more', async () => {
-    const exact = makeVideo('exact.mp4', [...pattern('s=64x64:r=30:d=15'), '-pix_fmt', 'yuv420p']);
-    expect((await processClip(exact, folder)).durationMs).toBe(15_000);
-    const long = makeVideo('long.mp4', [...pattern('s=64x64:r=30:d=16'), '-pix_fmt', 'yuv420p']);
+  it('allows 60 seconds and refuses more, with a short preview', async () => {
+    const exact = makeVideo('exact.mp4', [...pattern('s=64x64:r=30:d=60'), '-pix_fmt', 'yuv420p']);
+    const clip = await processClip(exact, folder);
+    expect(clip.durationMs).toBe(60_000);
+    expect(inspect(clip.previewFile).streams[0]).toMatchObject({ nb_read_frames: '450' });
+    const long = makeVideo('long.mp4', [...pattern('s=64x64:r=30:d=61'), '-pix_fmt', 'yuv420p']);
     await expect(processClip(long, folder)).rejects.toMatchObject({ problem: 'TOO_LONG' });
   });
 
   it('measures the length itself when the file does not say', async () => {
     // A live WebM has no length written in it.
-    const long = makeVideo('live.webm', [...pattern('s=64x64:r=30:d=17'), '-c:v', 'libvpx', '-live', '1']);
+    const long = makeVideo('live.webm', [...pattern('s=64x64:r=30:d=62'), '-c:v', 'libvpx', '-live', '1']);
     await expect(processClip(long, folder)).rejects.toMatchObject({ problem: 'TOO_LONG' });
+  });
+
+  it('looks for effects in a thread of its own', async () => {
+    const input = makeVideo('in.mp4', [...pattern('s=320x240:r=30:d=1'), '-pix_fmt', 'yuv420p']);
+    const { playbackFile, width, height } = await processClip(input, folder);
+    let ticks = 0;
+    const ticking = setInterval(() => ticks++, 5);
+    const { track } = await analyzeClip({ file: playbackFile, width, height, fps: 30 }, folder);
+    clearInterval(ticking);
+    expect(track).toHaveLength(30);
+    expect(ticks).toBeGreaterThan(5);
+    await expect(analyzeClip({ file: 'missing.mp4', width, height, fps: 30 }, folder)).rejects.toThrow();
   });
 
   it('refuses files that only pretend to be a video', async () => {

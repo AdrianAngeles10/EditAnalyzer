@@ -9,7 +9,7 @@ import { MAX_CLIP_BYTES, MAX_IMAGE_BYTES } from './rules.ts';
 import { uploadKey, type Storage } from './storage.ts';
 
 const sizeSchemas = {
-  CLIP: z.int().min(1, 'This file is empty.').max(MAX_CLIP_BYTES, 'The clip must be 50 MB or smaller.'),
+  CLIP: z.int().min(1, 'This file is empty.').max(MAX_CLIP_BYTES, 'The clip must be 200 MB or smaller.'),
   CURVE_IMAGE: z.int().min(1, 'This file is empty.').max(MAX_IMAGE_BYTES, 'The picture must be 5 MB or smaller.'),
 };
 

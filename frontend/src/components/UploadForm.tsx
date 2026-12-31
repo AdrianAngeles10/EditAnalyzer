@@ -52,7 +52,7 @@ export function UploadForm({ onUploaded }: Props) {
 
   return (
     <form ref={form} className="upload-form" onSubmit={onSubmit}>
-      <label htmlFor="clip">Upload a clip of up to 15 seconds and {MAX_MB.CLIP} MB. The sound is removed.</label>
+      <label htmlFor="clip">Upload a clip of up to 60 seconds and {MAX_MB.CLIP} MB. The sound is removed.</label>
       <input
         ref={input}
         id="clip"

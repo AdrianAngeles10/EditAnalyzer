@@ -4,6 +4,8 @@ import { z } from 'zod';
 import { runTool, ToolFailedError, type ToolLimits } from './ffmpeg.ts';
 import { CLIP_SECONDS_SLACK, FileError, MAX_CLIP_SECONDS } from './rules.ts';
 
+/** Many previews play at once, so a long clip only shows its start there. */
+const PREVIEW_SECONDS = 15;
 const MAX_SECONDS = MAX_CLIP_SECONDS + CLIP_SECONDS_SLACK;
 const MAX_INPUT_PIXELS = 4096 * 2304;
 const CODECS = ['h264', 'hevc', 'vp8', 'vp9', 'av1', 'prores', 'mpeg4'];
@@ -149,13 +151,13 @@ export async function processClip(
 
     await runTool(
       'ffmpeg',
-      ['-v', 'error', '-nostdin', '-y', '-i', playbackFile, '-vf', `${fit(360)},fps=fps='min(source_fps,30)'`,
+      ['-v', 'error', '-nostdin', '-y', '-i', playbackFile, '-t', String(PREVIEW_SECONDS), '-vf', `${fit(360)},fps=fps='min(source_fps,30)'`,
         ...encode, '-crf', '28', previewFile],
       limits,
     );
     await runTool(
       'ffmpeg',
-      ['-v', 'error', '-nostdin', '-y', '-ss', String((durationMs / 1000) * 0.4), '-i', previewFile,
+      ['-v', 'error', '-nostdin', '-y', '-ss', String((Math.min(durationMs, PREVIEW_SECONDS * 1000) / 1000) * 0.4), '-i', previewFile,
         '-frames:v', '1', '-q:v', '4', posterFile],
       limits,
     );

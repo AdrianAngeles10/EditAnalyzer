@@ -13,9 +13,9 @@ export interface ToolLimits {
 }
 
 const DEFAULT_LIMITS: ToolLimits = {
-  seconds: 120,
+  seconds: 600,
   memoryBytes: 2 * 1024 ** 3,
-  outputBytes: 100 * 1024 ** 2,
+  outputBytes: 250 * 1024 ** 2,
 };
 
 const MAX_TEXT = 1024 * 1024;

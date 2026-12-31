@@ -1,6 +1,6 @@
-export const MAX_CLIP_BYTES = 50 * 1024 * 1024;
+export const MAX_CLIP_BYTES = 200 * 1024 * 1024;
 export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
-export const MAX_CLIP_SECONDS = 15;
+export const MAX_CLIP_SECONDS = 60;
 /** Editing programs often export a hair over the length that was asked for. */
 export const CLIP_SECONDS_SLACK = 0.1;
 
