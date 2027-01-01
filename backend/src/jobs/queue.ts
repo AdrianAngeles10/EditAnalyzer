@@ -57,7 +57,7 @@ export function createQueue(pool: Pool) {
                select 1 from jobs other
                where other.media_id = j.media_id and other.id <> j.id
                  and other.status = 'RUNNING' and other.locked_until >= now())
-           order by j.run_after, j.id
+           order by j.priority, j.run_after, j.id
            limit 1
            for update skip locked
          )

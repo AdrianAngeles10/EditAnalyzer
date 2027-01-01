@@ -174,6 +174,15 @@ describe('looking for effects', () => {
 });
 
 describe('when workers stop or compete', () => {
+  it('lets a new upload go before a second look at old clips', async () => {
+    const old = await addClip('FAILED');
+    await pool.query(`insert into jobs (type, media_id, priority) values ('ANALYZE_CLIP', $1, 1)`, [old]);
+    const fresh = await addClip();
+    const queue = createQueue(pool);
+    expect((await queue.take())?.mediaId).toBe(fresh);
+    expect((await queue.take())?.mediaId).toBe(old);
+  });
+
   it('picks up a job whose worker died', async () => {
     const id = await addClip();
     await createQueue(pool).take(); // This worker takes the job and is never heard from again.
