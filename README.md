@@ -104,9 +104,18 @@ After changing code in `backend/`, run `docker compose up -d --build --wait` to 
 
 ## Recognizing effects in clips
 
-After a clip is processed, the worker looks for cuts, one-framers, flashes, shakes, zooms, slides,
-spins, 3D turns, two pictures at once and black frames. It measures how the picture changes and moves from frame to frame. It cannot tell which
-software or settings were used, and it does not recognize overlays, text or color effects.
+After a clip is processed, the worker looks for:
+
+- cuts, one-framers, flashes and black frames
+- shakes, zooms, slides, spins, 3D turns and two pictures at once
+- blurs (even, directional, zoom and spin), warps and mosaics
+- luma keys, color keys, dissolves and pictures that shatter into the next one
+- color shifts, black and white, inverted colors, RGB splits and borders
+
+It measures how the picture changes and moves from frame to frame. It cannot tell which software or
+settings were used. The names of After Effects effects next to the findings are where to start, not
+proof of what the editor used. It does not recognize overlays, text or glows, and it can confuse a
+color key with a luma key where color and brightness change together.
 
 Pictures that hang on black like cards are found by their edges. Their four corners give the X, Y and Z
 rotation, assuming the standard camera of After Effects. Where one card covers the edge of another, or
