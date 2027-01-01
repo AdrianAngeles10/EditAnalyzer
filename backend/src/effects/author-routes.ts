@@ -1,9 +1,11 @@
 import { Router, type Request, type Response } from 'express';
+import { z } from 'zod';
 import { HttpError } from '../errors.ts';
 import { limitPerUser } from '../rate-limit.ts';
-import { currentUser, requireUser } from '../users/session.ts';
+import { currentUser, requireAdmin, requireUser } from '../users/session.ts';
 import type { Author, AuthorRepository } from './author-repository.ts';
 import { draftSchema, missingForReview, sourceSchema } from './draft.ts';
+import { slugSchema } from './filters.ts';
 import type { EffectRepository } from './repository.ts';
 
 const notFound = () => new HttpError(404, 'This effect does not exist.');
@@ -39,6 +41,11 @@ export function authorRoutes(own: AuthorRepository, effects: EffectRepository, p
     const { sourceAnswerId } = sourceSchema.parse(request.body);
     const id = await own.create(authorOf(response), draftSchema.parse(request.body), sourceAnswerId);
     response.status(201).json(await find(response, id));
+  });
+
+  router.post('/adopt', requireAdmin, async (request, response) => {
+    const { slug } = z.object({ slug: slugSchema }).parse(request.body);
+    response.json(await find(response, await own.adopt(currentUser(response).id, slug)));
   });
 
   router.get('/:id', async (request, response) => {

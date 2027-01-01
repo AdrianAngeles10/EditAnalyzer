@@ -246,6 +246,7 @@ main {
 .message {
   display: grid;
   gap: 1rem;
+  align-content: start;
   justify-items: start;
   padding-block: 3.5rem;
 }

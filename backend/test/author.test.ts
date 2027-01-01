@@ -226,6 +226,37 @@ describe('review', () => {
   });
 });
 
+describe('effects without an author', () => {
+  const adopt = (agent: Agent) => agent.post('/api/me/effects/adopt').send({ slug: 'swirl' });
+
+  beforeEach(async () => {
+    await pool.query(
+      `with clip as (
+         insert into media_assets (kind, playback_key, preview_key, poster_key, duration_ms, fps_num, fps_den, width, height)
+         values ('CLIP', 'c.mp4', 'c.mp4', 'c.jpg', 3000, 30, 1, 10, 10) returning id
+       )
+       insert into effects (slug, title, summary, type, status, published_at, clip_id)
+       select 'swirl', 'Swirl', 'It twists.', 'TRANSITION', 'PUBLISHED', now(), id from clip`,
+    );
+  });
+
+  it('lets an admin take one over and write its steps', async () => {
+    await pool.query(`update users set role = 'ADMIN' where username = 'sam'`);
+    const { body } = await adopt(sam).expect(200);
+    await sam.put(`/api/me/effects/${body.id}`).send(draft({ title: 'Swirl', clipId: body.clipId })).expect(200);
+
+    const shown = await request(app).get('/api/effects/swirl').expect(200);
+    expect(shown.body).toMatchObject({ author: 'sam', breakdowns: [{ steps: [{ title: 'Add blur' }] }] });
+  });
+
+  it('refuses everyone else, and a second admin', async () => {
+    await adopt(sam).expect(403);
+    await pool.query(`update users set role = 'ADMIN'`);
+    await adopt(sam).expect(200);
+    await adopt(kim).expect(409);
+  });
+});
+
 describe('uploads', () => {
   it('protects a clip and a picture while an effect uses them', async () => {
     const clipId = await addUpload('sam');

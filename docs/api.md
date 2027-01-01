@@ -16,7 +16,7 @@ All paths start with `/api`. Only published effects are returned.
 | Name | Values |
 |---|---|
 | `q` | What the visitor saw, up to 300 characters |
-| `type` | `TRANSITION`, `TEXT`, `CAMERA_MOVE`, `COLOR` |
+| `type` | `TRANSITION`, `ONE_FRAMER`, `DISTORT`, `COLOR`, `CAMERA_MOVE`, `TEXT` |
 | `software` | A slug from `GET /software` |
 | `difficulty` | `BEGINNER`, `INTERMEDIATE`, `ADVANCED` |
 | `page` | Starts at 1 |
@@ -59,6 +59,7 @@ These need a login and only ever touch the caller's own effects. Anyone else's e
 |---|---|
 | `GET /me/effects` | Own effects in every status |
 | `POST /me/effects` | A new draft |
+| `POST /me/effects/adopt` | Admins only: takes over the catalog effect in `slug` when it has no author |
 | `GET /me/effects/{id}` | One effect, as the form needs it |
 | `PUT /me/effects/{id}` | Replaces the whole content |
 | `GET /me/effects/{id}/preview` | How the effect page will look |

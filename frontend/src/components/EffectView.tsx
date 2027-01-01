@@ -4,7 +4,7 @@ import type { EffectDetail } from '../api/types';
 import { formatTime } from '../lib/frames';
 import { DIFFICULTY_LABELS, TYPE_LABELS } from '../lib/labels';
 import { EffectPlayer } from './EffectPlayer';
-import { Message } from './Message';
+import { NoBreakdown } from './NoBreakdown';
 import { Panel } from './Panel';
 import { ReportControl } from './ReportControl';
 import { SaveControls } from './SaveControls';
@@ -115,7 +115,7 @@ export function EffectView({ effect, preview = false }: Props) {
             )}
           </section>
         ) : (
-          <Message title="No breakdown yet" />
+          <NoBreakdown effect={effect} />
         )}
       </article>
     </Panel>

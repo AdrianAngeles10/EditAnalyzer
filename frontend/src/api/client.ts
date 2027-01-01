@@ -165,6 +165,9 @@ export const saveEffect = (id: string | null, draft: EffectDraft, sourceAnswerId
     ? send<OwnEffect>('PUT', `/me/effects/${id}`, draft)
     : send<OwnEffect>('POST', '/me/effects', { ...draft, sourceAnswerId });
 
+/** Lets an admin write the steps of a catalog effect that has no author yet. */
+export const adoptEffect = (slug: string) => send<OwnEffect>('POST', '/me/effects/adopt', { slug });
+
 export const submitEffect = (id: string) => send<OwnEffect>('POST', `/me/effects/${id}/submit`);
 
 export const deleteEffect = (id: string) => send<void>('DELETE', `/me/effects/${id}`);

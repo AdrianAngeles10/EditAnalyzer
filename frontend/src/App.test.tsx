@@ -187,6 +187,22 @@ it('shows the breakdown for the chosen software', async () => {
   expect(router.state.location.search).toBe('?software=capcut');
 });
 
+it('offers to write a missing breakdown to admins only', async () => {
+  answer('GET', '/api/effects/test-blocks', () => json({ ...detail, placeholder: false, breakdowns: [] }));
+  open('/effects/test-blocks');
+  expect(await screen.findByRole('heading', { name: 'No breakdown yet' })).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Write it' })).not.toBeInTheDocument();
+});
+
+it('takes an admin from an effect without steps to its form', async () => {
+  answer('GET', '/api/auth/me', () => json({ user: { username: 'sam', role: 'ADMIN' } }));
+  answer('GET', '/api/effects/test-blocks', () => json({ ...detail, placeholder: false, breakdowns: [] }));
+  answer('POST', '/api/me/effects/adopt', () => json({ id: '7' }));
+  const router = open('/effects/test-blocks');
+  await userEvent.click(await screen.findByRole('button', { name: 'Write it' }));
+  await waitFor(() => expect(router.state.location.pathname).toBe('/my-effects/7'));
+});
+
 it('says when an effect does not exist', async () => {
   open('/effects/nope');
   expect(await screen.findByRole('heading', { name: 'This effect does not exist' })).toBeInTheDocument();

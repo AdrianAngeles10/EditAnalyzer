@@ -158,6 +158,24 @@ export function createAuthorRepository(pool: Pool, mediaBaseUrl: string) {
       return rows[0] ?? null;
     },
 
+    /** Takes over an effect of the catalog that nobody has written yet, together with its clip. */
+    adopt: (adminId: string, slug: string): Promise<string> =>
+      inTransaction(pool, async (client) => {
+        const { rows } = await client.query<{ id: string; clip_id: string }>(
+          `update effects set author_id = $1, updated_at = now()
+           where slug = $2 and author_id is null and not is_placeholder and status = 'PUBLISHED'
+           returning id, clip_id`,
+          [adminId, slug],
+        );
+        if (!rows[0]) throw new HttpError(409, 'This effect already has an author, or it is not public.');
+        await client.query(
+          `update media_assets set owner_id = $1, file_name = $3, rights_confirmed_at = now()
+           where id = $2 and owner_id is null`,
+          [adminId, rows[0].clip_id, `${slug}.mp4`],
+        );
+        return rows[0].id;
+      }),
+
     /** @param sourceAnswerId the author's own best answer that this effect grows out of */
     create: (author: Author, draft: EffectDraft, sourceAnswerId: string | null = null): Promise<string> =>
       inTransaction(pool, async (client) => {
