@@ -1,6 +1,5 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Navigate, useSearchParams } from 'react-router';
+import { Navigate } from 'react-router';
 import { Link } from '../components/Links';
 import { ApiError, fetchSaved } from '../api/client';
 import type { SavedPage } from '../api/types';
@@ -8,22 +7,20 @@ import { EffectCardLink } from '../components/EffectCardLink';
 import { LoadFailed } from '../components/LoadFailed';
 import { Message } from '../components/Message';
 import { Panel } from '../components/Panel';
-import { Pager } from '../components/Pager';
+import { ShowMore } from '../components/ShowMore';
 import { useChangeSaved } from '../components/SaveControls';
 import { loginPath } from '../lib/navigation';
-import { readPage } from '../lib/page';
+import { useList } from '../lib/use-list';
 import { useUser } from '../lib/user';
 
 export function MyListPage() {
   const user = useUser();
   const [removed, setRemoved] = useState<Saved | null>(null);
-  const [params, setParams] = useSearchParams();
-  const page = readPage(params);
-  const saved = useQuery({
-    queryKey: ['saved', 'list', page],
-    queryFn: ({ signal }) => fetchSaved(page, signal),
+  const saved = useList({
+    queryKey: ['saved', 'list'],
+    load: fetchSaved,
+    keyOf: (effect) => effect.slug,
     enabled: Boolean(user),
-    placeholderData: keepPreviousData,
   });
 
   const loggedOut = user === null || (saved.error instanceof ApiError && saved.error.status === 401);
@@ -32,7 +29,7 @@ export function MyListPage() {
   return (
     <Panel
       path={[{ label: 'my list' }]}
-      note={saved.data && saved.data.totalItems > 0 && `${saved.data.totalItems} saved`}
+      note={saved.total > 0 && `${saved.total} saved`}
     >
       <title>My list | EditorAnalyzer</title>
       <h1>My list</h1>
@@ -40,31 +37,22 @@ export function MyListPage() {
       {removed && <UndoRemove key={removed.slug} effect={removed} onDone={() => setRemoved(null)} />}
       {saved.isPending && <p role="status">Loading your list</p>}
 
-      {saved.isError && <LoadFailed what="Your list" onRetry={() => void saved.refetch()} />}
+      {saved.isError && !saved.items && <LoadFailed what="Your list" onRetry={() => void saved.refetch()} />}
 
-      {saved.data?.items.length === 0 &&
-        (page > 1 ? (
-          <Message title="Nothing on this page">
-            <Link to="/my-list">Go to the first page</Link>
-          </Message>
-        ) : (
-          <Message title="Nothing saved yet">
-            <Link to="/">Browse effects</Link>
-          </Message>
-        ))}
+      {saved.items?.length === 0 && (
+        <Message title="Nothing saved yet">
+          <Link to="/">Browse effects</Link>
+        </Message>
+      )}
 
-      {saved.data && saved.data.items.length > 0 && (
+      {saved.items && saved.items.length > 0 && (
         <>
           <ul className="effect-grid saved-grid">
-            {saved.data.items.map((effect) => (
+            {saved.items.map((effect) => (
               <SavedItem key={effect.slug} effect={effect} onRemoved={setRemoved} />
             ))}
           </ul>
-          <Pager
-            page={page}
-            totalPages={saved.data.totalPages}
-            onChange={(next) => setParams({ page: String(next) })}
-          />
+          <ShowMore list={saved} shown={saved.items.length} />
         </>
       )}
     </Panel>

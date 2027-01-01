@@ -1,4 +1,4 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router';
 import { Link } from '../components/Links';
 import { fetchEffects, fetchSoftware } from '../api/client';
@@ -8,13 +8,16 @@ import { ClipResult } from '../components/ClipResult';
 import { LoadFailed } from '../components/LoadFailed';
 import { Message } from '../components/Message';
 import { Panel } from '../components/Panel';
-import { Pager } from '../components/Pager';
 import { SearchForm } from '../components/SearchForm';
+import { ShowMore } from '../components/ShowMore';
 import { ClipPicker } from '../components/ClipPicker';
 import { DIFFICULTY_LABELS, TYPE_LABELS } from '../lib/labels';
 import { loginPath } from '../lib/navigation';
-import { readPage } from '../lib/page';
+import { useList } from '../lib/use-list';
 import { useUser } from '../lib/user';
+
+/** The first card is as big as four, so this many fill their rows. The rest waits for the next part. */
+const fullRows = (count: number) => Math.floor((count + 3) / 4) * 4 - 3;
 
 const countOf = (count: number) => (count === 1 ? '1 effect' : `${count} effects`);
 
@@ -26,16 +29,16 @@ export function BrowsePage() {
   const difficulty = params.get('difficulty') ?? '';
   const type = params.get('type') ?? '';
   const clip = params.get('clip');
-  const page = readPage(params);
   const user = useUser();
   const filtered = Boolean(q || software || difficulty || type);
 
   const programs = useQuery({ queryKey: ['software'], queryFn: ({ signal }) => fetchSoftware(signal) });
-  const effects = useQuery({
-    queryKey: ['effects', { q, software, difficulty, type, page }],
-    queryFn: ({ signal }) => fetchEffects({ q, software, difficulty, type, page }, signal),
-    placeholderData: keepPreviousData,
+  const effects = useList({
+    queryKey: ['effects', { q, software, difficulty, type }],
+    load: (page, signal) => fetchEffects({ q, software, difficulty, type, page }, signal),
+    keyOf: (effect) => effect.slug,
   });
+  const wall = effects.hasNextPage ? effects.items?.slice(0, fullRows(effects.items.length)) : effects.items;
 
   const change = (key: string, value: string) => {
     setParams(
@@ -43,10 +46,10 @@ export function BrowsePage() {
         const next = new URLSearchParams(current);
         if (value) next.set(key, value);
         else next.delete(key);
-        if (key !== 'page' && key !== 'clip') next.delete('page');
         return next;
       },
-      { preventScrollReset: key === 'clip' },
+      // Only a search starts again at the top. Everything else changes what is already on screen.
+      { preventScrollReset: key !== 'q' },
     );
   };
 
@@ -84,7 +87,7 @@ export function BrowsePage() {
       </Panel>
       {user && clip && <ClipResult key={clip} id={clip} onClose={() => change('clip', '')} />}
 
-      <Panel className="effects-panel" path={[{ label: 'effects' }]} note={effects.data && countOf(effects.data.totalItems)}>
+      <Panel className="effects-panel" path={[{ label: 'effects' }]} note={effects.items && countOf(effects.total)}>
         <h2>Effects</h2>
         <div className="filters">
           <div className="type-filter" role="group" aria-label="Type">
@@ -129,18 +132,18 @@ export function BrowsePage() {
 
         {effects.isPending && <p role="status">Loading effects</p>}
 
-        {effects.isError && <LoadFailed what="The effects" onRetry={() => void effects.refetch()} />}
+        {effects.isError && !effects.items && <LoadFailed what="The effects" onRetry={() => void effects.refetch()} />}
 
-        {q && effects.data && effects.data.items.length > 0 && (
+        {q && wall && wall.length > 0 && (
           <p className="result-count" role="status">
-            {countOf(effects.data.totalItems)} for “{q}”, best match first.{' '}
+            {countOf(effects.total)} for “{q}”, best match first.{' '}
             <button type="button" className="text-button" onClick={() => change('q', '')}>
               Clear search
             </button>
           </p>
         )}
 
-        {effects.data?.items.length === 0 && (
+        {wall?.length === 0 && (
           <Message
             title={
               q
@@ -162,24 +165,24 @@ export function BrowsePage() {
                 </Link>
               </>
             )}
-            {(filtered || page > 1) && (
-              <button type="button" onClick={() => setParams(clip ? { clip } : {})}>
+            {filtered && (
+              <button type="button" onClick={() => setParams(clip ? { clip } : {}, { preventScrollReset: true })}>
                 Show all effects
               </button>
             )}
           </Message>
         )}
 
-        {effects.data && effects.data.items.length > 0 && (
+        {wall && wall.length > 0 && (
           <>
             <ul className="effect-grid">
-              {effects.data.items.map((effect) => (
+              {wall.map((effect) => (
                 <li key={effect.slug}>
                   <EffectCardLink effect={effect} />
                 </li>
               ))}
             </ul>
-            <Pager page={page} totalPages={effects.data.totalPages} onChange={(next) => change('page', String(next))} />
+            <ShowMore list={effects} shown={wall.length} />
           </>
         )}
       </Panel>

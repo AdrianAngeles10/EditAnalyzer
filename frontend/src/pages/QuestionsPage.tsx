@@ -1,35 +1,28 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router';
 import { Link } from '../components/Links';
 import { fetchQuestions } from '../api/client';
 import { Byline } from '../components/Byline';
 import { Message } from '../components/Message';
-import { Pager } from '../components/Pager';
+import { ShowMore } from '../components/ShowMore';
 import { LoadFailed } from '../components/LoadFailed';
 import { Panel } from '../components/Panel';
-import { readPage } from '../lib/page';
+import { useList } from '../lib/use-list';
 
 export function QuestionsPage() {
   const [params, setParams] = useSearchParams();
-  const page = readPage(params);
   const onlyOpen = params.get('show') === 'open';
-  const questions = useQuery({
-    queryKey: ['questions', page, onlyOpen],
-    queryFn: ({ signal }) => fetchQuestions(page, onlyOpen, signal),
-    placeholderData: keepPreviousData,
+  const questions = useList({
+    queryKey: ['questions', onlyOpen],
+    load: (page, signal) => fetchQuestions(page, onlyOpen, signal),
+    keyOf: (question) => question.id,
   });
 
-  const go = (next: { page?: number; open?: boolean }) => {
-    const search = new URLSearchParams();
-    if (next.open ?? onlyOpen) search.set('show', 'open');
-    if (next.page && next.page > 1) search.set('page', String(next.page));
-    setParams(search);
-  };
+  const show = (open: boolean) => setParams(open ? { show: 'open' } : {}, { preventScrollReset: true });
 
   return (
     <Panel
       path={[{ label: 'questions' }]}
-      note={questions.data && `${questions.data.totalItems} ${onlyOpen ? 'open' : 'asked'}`}
+      note={questions.items && `${questions.total} ${onlyOpen ? 'open' : 'asked'}`}
     >
       <title>Questions | EditorAnalyzer</title>
       <div className="page-heading">
@@ -40,23 +33,23 @@ export function QuestionsPage() {
       </div>
 
       <div className="question-filter" role="group" aria-label="Show">
-        <button type="button" aria-pressed={!onlyOpen} onClick={() => go({ open: false })}>
+        <button type="button" aria-pressed={!onlyOpen} onClick={() => show(false)}>
           All questions
         </button>
-        <button type="button" aria-pressed={onlyOpen} onClick={() => go({ open: true })}>
+        <button type="button" aria-pressed={onlyOpen} onClick={() => show(true)}>
           Still open
         </button>
       </div>
 
       {questions.isPending && <p role="status">Loading questions</p>}
-      {questions.isError && !questions.data && (
+      {questions.isError && !questions.items && (
         <LoadFailed what="The questions" onRetry={() => void questions.refetch()} />
       )}
-      {questions.data?.items.length === 0 && <Message title={onlyOpen ? 'No open questions' : 'No questions yet'} />}
-      {questions.data && questions.data.items.length > 0 && (
+      {questions.items?.length === 0 && <Message title={onlyOpen ? 'No open questions' : 'No questions yet'} />}
+      {questions.items && questions.items.length > 0 && (
         <>
           <ul className="clip-list">
-            {questions.data.items.map((question) => (
+            {questions.items.map((question) => (
               <li key={question.id}>
                 <img className="clip-picture" src={question.posterUrl} alt="" loading="lazy" />
                 <div>
@@ -72,7 +65,7 @@ export function QuestionsPage() {
               </li>
             ))}
           </ul>
-          <Pager page={page} totalPages={questions.data.totalPages} onChange={(next) => go({ page: next })} />
+          <ShowMore list={questions} shown={questions.items.length} />
         </>
       )}
     </Panel>

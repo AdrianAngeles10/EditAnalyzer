@@ -34,7 +34,7 @@ function find(path: string): Scene {
   if (/\/(new|edit)$|^\/my-effects\/\d+$/.test(path)) return { pose: still(10, 32, 7), x: 0.27, y: 0.52, size: 0.36, light: 0.55 };
   if (path === '/login' || path === '/signup') return { pose: still(16, -22, -11), x: 0.5, y: 0.5, size: 0.8, light: 0.6 };
   // Full of pictures already, so only a trace of it.
-  if (/^\/(effects|questions|admin\/effects)\/./.test(path) || path.endsWith('/preview')) {
+  if (/^\/(effects|questions|my-clips|admin\/effects)\/./.test(path) || path.endsWith('/preview')) {
     return { pose: still(4, -70, 5), x: 0.3, y: 1.3, size: 0.9, light: 0.12 };
   }
   if (path === '/questions') return { pose: still(-10, 38, 9), x: 0.72, y: 0.16, size: 0.3, light: 0.4 };
