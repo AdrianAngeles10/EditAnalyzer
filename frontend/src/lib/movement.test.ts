@@ -28,10 +28,10 @@ it('knows the shot, a one-framer and how far a flash has faded', () => {
 
 it('copies one frame around a movement, but never across a cut', () => {
   const shake = at('SHAKE', 10, 15);
-  expect(copyRange(clip, { findings: [shake], track: [], cards: [] }, shake)).toEqual({ first: 9, last: 16 });
+  expect(copyRange(clip, { findings: [shake], track: [], cards: [], looks: [] }, shake)).toEqual({ first: 9, last: 16 });
   const cuts = [at('CUT', 10, 10), at('CUT', 16, 16)];
-  expect(copyRange(clip, { findings: [...cuts, shake], track: [], cards: [] }, shake)).toEqual({ first: 10, last: 15 });
-  expect(copyRange(clip, { findings: [], track: [], cards: [] }, null)).toEqual({ first: 0, last: 29 });
+  expect(copyRange(clip, { findings: [...cuts, shake], track: [], cards: [], looks: [] }, shake)).toEqual({ first: 10, last: 15 });
+  expect(copyRange(clip, { findings: [], track: [], cards: [], looks: [] }, null)).toEqual({ first: 0, last: 29 });
 });
 
 it('writes keyframes the way After Effects does, without what never changes', () => {

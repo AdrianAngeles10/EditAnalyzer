@@ -30,12 +30,18 @@ export const BLOCKS: Block[] = [
 /** Filled with the line color, to show which corner is the top left one. */
 export const MARK: Block = [0.08, 0.1, 0.17, 0.16];
 
-export function outline(place: Place, [left, top, right, bottom]: Block): string {
+/** @param steps how many pieces each side has. One is enough until something bends it. */
+export function outline(place: Place, [left, top, right, bottom]: Block, steps = 1): string {
   const corner = (u: number, v: number) =>
     place(u, v)
       .map((value) => value.toFixed(1))
       .join(' ');
-  return `M${corner(left, top)}L${corner(right, top)}L${corner(right, bottom)}L${corner(left, bottom)}Z`;
+  const corners = [[left, top], [right, top], [right, bottom], [left, bottom]] as const;
+  const points = corners.flatMap(([u, v], i) => {
+    const [nextU, nextV] = corners[(i + 1) % 4]!;
+    return Array.from({ length: steps }, (_, k) => corner(u + ((nextU - u) * k) / steps, v + ((nextV - v) * k) / steps));
+  });
+  return `M${points.join('L')}Z`;
 }
 
 export const WHOLE: Block = [0, 0, 1, 1];

@@ -121,8 +121,8 @@ Pictures that hang on black like cards are found by their edges. Their four corn
 rotation, assuming the standard camera of After Effects. Where one card covers the edge of another, or
 goes past the frame, part of that is a guess. On other backgrounds, cards are not found.
 
-The website plays the same movement with plain boxes next to the clip, and copies it as keyframes that
-can be pasted onto a layer in After Effects.
+The website plays the same movement and effects with plain boxes next to the clip. The movement can be
+copied as keyframes and pasted onto a layer in After Effects. Effects are not copied.
 
 To measure how often it is right, make the test clips and score them on Linux with FFmpeg:
 
