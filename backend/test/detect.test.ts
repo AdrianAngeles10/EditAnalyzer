@@ -200,6 +200,9 @@ describe('how the picture looks', () => {
       image.map((value, i) => (i % WIDTH < size || i % WIDTH >= WIDTH - size ? 60 : value));
     const closing = times(36, (i) => framed(first, Math.max(0, Math.min(20, (i - 10) * 3))));
     expect(types(closing)).toEqual(['BORDER']);
+    const border = look(closing).looks.at(-1)!.border!;
+    expect(border).toMatchObject({ color: '#3c3c3c', top: 0, bottom: 0 });
+    expect(Math.abs(border.left - 20 / WIDTH)).toBeLessThan(0.02);
     expect(types(times(30, () => framed(first, 20)))).toEqual([]);
   });
 

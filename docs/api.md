@@ -99,7 +99,7 @@ These need a login and only ever touch the caller's own files. Anyone else's fil
 | `POST /media` | `kind`, `fileName`, `sizeBytes`, `rightsConfirmed: true` | A new upload and an `uploadUrl` |
 | `POST /media/{id}/complete` | | Queues the upload once the file has arrived |
 | `GET /media/{id}` | | One upload with its status |
-| `GET /media/{id}/analysis` | | What was recognized in a clip: `findings` with `type`, `startMs` and `endMs`, a `track` and `cards` |
+| `GET /media/{id}/analysis` | | What was recognized in a clip: `findings` with `type`, `startMs` and `endMs`, a `track`, `cards` and `looks` (how strong the effects are in each frame) |
 | `POST /media/{id}/analyze` | | Looks for effects, if nobody has yet or it failed |
 | `POST /media/{id}/retry` | | Tries again after a `TEMPORARY` problem |
 | `DELETE /media/{id}` | | Deletes the upload and its files, unless an effect or question uses it |

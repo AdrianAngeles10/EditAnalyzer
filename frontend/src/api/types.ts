@@ -120,12 +120,29 @@ export interface CardTurn {
   rz: number;
 }
 
+/** How strong the effects in one frame are. What is not there was not measured. */
+export interface FrameLook {
+  /** From 0 for sharp to 1. */
+  blur?: number;
+  /** The direction of a directional blur, in degrees from the right, clockwise. */
+  angle?: number;
+  /** How much of a picture a key or dissolve has left, from 0 to 1. */
+  left?: number;
+  /** What shows where the picture is gone. */
+  onto?: 'black' | 'next';
+  /** How much further out the edges are than without a warp. Below 0 they are pulled in. */
+  bend?: number;
+  /** Sizes are parts of the frame's width for the sides and of its height for the top and bottom. */
+  border?: { color: string; left: number; right: number; top: number; bottom: number };
+}
+
 /** Everything that was recognized in a clip, with one track entry for each frame. */
 export interface ClipAnalysis {
   findings: Finding[];
   track: TrackFrame[];
   /** The cards in each frame. Empty where the picture fills the frame, and in black frames. */
   cards: Card[][];
+  looks: FrameLook[];
 }
 
 /** NONE means that nobody has looked yet. */

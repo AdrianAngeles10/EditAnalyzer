@@ -172,6 +172,7 @@ describe('managing clips', () => {
       findings: [{ type: 'SHAKE', startMs: 100, endMs: 400 }],
       track: [[0.1, 0, 1, 0, 1]],
       cards: [],
+      looks: [],
     });
     await kim.get(`/api/media/${id}/analysis`).expect(404);
     await kim.post(`/api/media/${id}/analyze`).expect(404);

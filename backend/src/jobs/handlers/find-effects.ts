@@ -26,7 +26,7 @@ async function findEffects({ job, queue, pool, storage, analyzeClip }: JobContex
   try {
     const file = join(folder, 'clip.mp4');
     await storage.downloadMedia(clip.playback_key, file, MAX_CLIP_BYTES * 2);
-    const { findings, track, cards } = await analyzeClip(
+    const { findings, track, cards, looks } = await analyzeClip(
       { file, width: clip.width, height: clip.height, fps: clip.fps_num / clip.fps_den },
       folder,
     );
@@ -39,9 +39,9 @@ async function findEffects({ job, queue, pool, storage, analyzeClip }: JobContex
         [mediaId, findings.map(({ type }) => type), findings.map(({ startMs }) => startMs), findings.map(({ endMs }) => endMs)],
       );
       await client.query(
-        `insert into clip_tracks (media_id, frames, cards) values ($1, $2, $3)
-         on conflict (media_id) do update set frames = excluded.frames, cards = excluded.cards`,
-        [mediaId, JSON.stringify(track), JSON.stringify(cards)],
+        `insert into clip_tracks (media_id, frames, cards, looks) values ($1, $2, $3, $4)
+         on conflict (media_id) do update set frames = excluded.frames, cards = excluded.cards, looks = excluded.looks`,
+        [mediaId, JSON.stringify(track), JSON.stringify(cards), JSON.stringify(looks)],
       );
       await client.query(`update media_assets set analysis_status = 'DONE' where id = $1`, [mediaId]);
     });

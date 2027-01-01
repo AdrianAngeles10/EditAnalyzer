@@ -1,4 +1,4 @@
-import type { FindingType } from '../../../frontend/src/api/types.ts';
+import type { FindingType, FrameLook } from '../../../frontend/src/api/types.ts';
 import { sharpnessOf, type Sharpness } from './blur.ts';
 import type { Frames } from './frames.ts';
 import { isBentBorder, isMosaic, lightOf, lookAtPicture, type Border, type Look } from './looks.ts';
@@ -29,7 +29,7 @@ export function findLooks(
     /** Pictures that hang in the dark like cards. The dark around them is neither a border nor a key. */
     hanging: (i: number) => boolean;
   },
-): { looks: Record<LookFinding, Span[]>; cuts: Span[] } {
+): { looks: Record<LookFinding, Span[]>; cuts: Span[]; strengths: FrameLook[] } {
   const { fps, pictures, outlines } = frames;
   const count = pictures.images.length;
   const seconds = (value: number) => Math.max(1, Math.round(value * fps));
@@ -49,7 +49,7 @@ export function findLooks(
   const travels = (i: number) => Math.hypot(steps[i]?.motion?.x ?? 0, steps[i]?.motion?.y ?? 0) * fps > 0.8;
   const lights = remember((i) => lightOf(pictures.images[i]!), 128);
   const mixes = findMixes(frames, looks, (i) => covered(i) || hanging(i) || travels(i), (a, b) => Math.abs(borderSize(a) - borderSize(b)) < 0.012);
-  const keys = findKeys(mixes, covered, seconds, frames, (a, b) => likeness(lights(a), lights(b)));
+  const { keys, parts } = findKeys(mixes, covered, seconds, frames, (a, b) => likeness(lights(a), lights(b)));
   const keyed = (i: number) => Object.values(keys).flat().some(({ start, end }) => i >= start && i < end);
   const nearKey = (i: number) => [-2, -1, 0, 1, 2].some((step) => keyed(i + step));
   const broken = findBroken(frames, steps, looks, seconds, (i) => covered(i) || hanging(i) || nearKey(i), (a, b) =>
@@ -60,7 +60,7 @@ export function findLooks(
   const mosaic = inside.map(({ image, width, height }) => isMosaic(image, width, height));
   const inverted = findInverted(frames, looks, seconds(1));
   const isInverted = (i: number) => inverted.some(({ start, end }) => i >= start && i < end);
-  const { blurs, blurred } = findBlurs(
+  const { blurs, strengths } = findBlurs(
     inside.map(({ image, width, height }) => sharpnessOf(image, width, height)),
     shots,
     seconds,
@@ -93,7 +93,7 @@ export function findLooks(
     WARP: longRuns(spans(warped), covered, seconds(0.15)).filter((span) => span.end - span.start === 1 || !blurs.RADIAL_BLUR.some(({ start, end }) => start < span.end && end > span.start)),
     ...keys,
     // A whip blur between two shots looks broken too.
-    DISPLACE: broken.filter(({ start, end }) => !blurred.slice(start, end).some(Boolean)),
+    DISPLACE: broken.filter(({ start, end }) => !strengths.slice(start, end).some((strength) => strength !== null)),
     RECOLOR: findRecolored(looks, (i) => travels(i) || gray(i) || keyed(i) || warped(i) || isInverted(i) || isInverted(i - 1) || moves(i), shots, fps, covered, (a, b) => likeness(lights(a), lights(b))),
     BLACK_WHITE: spans(gray).filter(({ start, end }) => {
       // Keys and fades lose their color little by little. This effect goes on or off at once.
@@ -107,14 +107,40 @@ export function findLooks(
     MOSAIC: spans((i) => mosaic[i]!),
     BORDER: alwaysThere ? [] : spans((i) => border[i] !== null || (bent[i]! && (border[i - 1] ?? border[i + 1]) != null), 3),
   };
+  const strengthOf = (i: number): FrameLook => {
+    const strength: FrameLook = { ...strengths[i], ...parts.get(i) };
+    const warp = found.WARP.find(({ start, end }) => i >= start && i < end);
+    if (warp) {
+      let bend = 0;
+      for (let j = Math.max(1, warp.start); j <= i; j++) bend += steps[j]!.bend;
+      if (Math.abs(bend) > 0.005) strength.bend = round(bend);
+    }
+    const framed = found.BORDER.find(({ start, end }) => i >= start && i < end);
+    if (framed) {
+      // A side can be missed in a single frame, so this takes the middle of the nearest ones.
+      const near = Array.from({ length: framed.end - framed.start }, (_, k) => framed.start + k)
+        .filter((j) => border[j])
+        .sort((a, b) => Math.abs(a - i) - Math.abs(b - i))
+        .slice(0, 5)
+        .map((j) => border[j]!);
+      const [left, right, top, bottom] = (['left', 'right', 'top', 'bottom'] as const).map((side) =>
+        middleOf(near.map((one) => one[side]), 0.5),
+      ) as [number, number, number, number];
+      const hex = near[0]!.color.map((value) => Math.round(value).toString(16).padStart(2, '0')).join('');
+      strength.border = { color: `#${hex}`, left: round(left), right: round(right), top: round(top), bottom: round(bottom) };
+    }
+    return strength;
+  };
   // An effect that goes on and off at once changes everything, but below it is still the same picture.
   const { BLUR, DIRECTIONAL_BLUR, RADIAL_BLUR, SPIN_BLUR, MOSAIC, BLACK_WHITE } = found;
   const over = [BLUR, DIRECTIONAL_BLUR, RADIAL_BLUR, SPIN_BLUR, MOSAIC, BLACK_WHITE]
     .flat()
     .filter(({ start, end }) => start > 0 && end < count && likeness(lights(start - 1), lights(end)) > 0.85);
   const real = shots.filter((cut) => !over.some(({ start, end }) => cut.start === start || cut.start === end));
-  return { looks: found, cuts: real };
+  return { looks: found, cuts: real, strengths: looks.map((_, i) => strengthOf(i)) };
 }
+
+const round = (value: number) => Math.round(value * 1000) / 1000;
 
 const sizeOf = (border: Border | null) => (border ? border.left + border.right + border.top + border.bottom : 0);
 
@@ -140,28 +166,44 @@ function findKeys(
 ) {
   const soft = (i: number) => soften(pictures.images[i]!, pictures.width, pictures.height);
   /** A key eats up the picture little by little. A changing word or shape on top does not. */
-  const goesAway = ({ start, end }: Span) => {
-    if (end - start > seconds(1)) return false;
+  const goesAway = ({ start, end }: Span): { i: number; part: FrameLook }[] | null => {
+    if (end - start > seconds(1)) return null;
     const [first, last] = [Math.max(0, start - 1), Math.min(mixes.length - 1, end)];
     // A shape that flies through the picture leaves it as it was.
-    for (let i = end; i < Math.min(mixes.length, end + seconds(0.8)); i++) if (first < start && alike(first, i) > 0.9) return false;
+    for (let i = end; i < Math.min(mixes.length, end + seconds(0.8)); i++) if (first < start && alike(first, i) > 0.9) return null;
     const inside = Array.from({ length: end - start }, (_, k) => start + k).filter((i) => !covered(i) && i !== first && i !== last);
     const [before, after] = [soft(first), soft(last)];
-    return ([[before, after], [before, null], [null, after]] as const).some(([a, b]) => {
+    const modes = [
+      [before, null, true], [null, after, true], [before, after, false], [before, null, false], [null, after, false],
+    ] as const;
+    for (const [a, b, sure] of modes) {
       // Bright places weigh more in a mix. Against black, count how much of the picture is there instead.
-      const left = (a && b ? inside : [first, ...inside])
-        .map((i) => mixOf(soft(i), a, b, pictures))
-        .filter(({ notes }) => notes.seen)
-        .map(({ left: part, notes }) => (a && b ? part : notes.first! / (notes.first! + notes.second! || 1)));
+      const measured = (a && b ? inside : [first, ...inside])
+        .map((i) => ({ i, mix: mixOf(soft(i), a, b, pictures) }))
+        .filter(({ mix }) => mix.notes.seen)
+        .map(({ i, mix: { left: part, notes } }) => ({
+          i,
+          left: a && b ? part : notes.first! / (notes.first! + notes.second! || 1),
+          known: notes.first! + notes.second!,
+        }));
+      // First try whether nearly everything is either the picture or black.
+      if (sure && middleOf(measured.map(({ known }) => known), 0.5) < 0.6) continue;
+      const left = measured.map((frame) => frame.left);
       const total = left.length ? left[0]! - left.at(-1)! : 0;
       const between = left.filter((value) => value > 0.1 && value < 0.9).length;
-      if (left.length < 2 || Math.abs(total) < 0.15 || (a && b && total < 0) || !between) return false;
+      if (left.length < 2 || Math.abs(total) < 0.15 || (a && b && total < 0) || !between) continue;
       const steps = left.slice(1).map((value, k) => (left[k]! - value) * Math.sign(total));
       // A new word jumps in at once and stays.
-      if (left.length > seconds(0.35) && Math.max(...steps) > Math.abs(total) * 0.65) return false;
-      return steps.reduce((sum, step) => sum + Math.max(0, -step), 0) < Math.max(0.1, Math.abs(total) * 0.3);
-    });
+      if (left.length > seconds(0.35) && Math.max(...steps) > Math.abs(total) * 0.65) continue;
+      if (steps.reduce((sum, step) => sum + Math.max(0, -step), 0) >= Math.max(0.1, Math.abs(total) * 0.3)) continue;
+      return measured.map(({ i, left: part }) => ({
+        i,
+        part: { left: round(Math.max(0, Math.min(1, a ? part : 1 - part))), onto: a && b ? 'next' : 'black' },
+      }));
+    }
+    return null;
   };
+  const parts = new Map<number, FrameLook>();
   const kinds = ['LUMA_KEY', 'COLOR_KEY', 'DISSOLVE'] as const;
   const result: Record<(typeof kinds)[number], Span[]> = { LUMA_KEY: [], COLOR_KEY: [], DISSOLVE: [] };
   for (const span of longRuns(spansOf(mixes, (mix) => !!mix?.kind), covered, seconds(0.05))) {
@@ -169,9 +211,12 @@ function findKeys(
     const [kind, times] = kinds
       .map((name) => [name, inside.filter((mix) => mix?.kind === name).length] as const)
       .sort(([, a], [, b]) => b - a)[0]!;
-    if (times >= (kind === 'DISSOLVE' ? 3 : 2) && goesAway(span)) result[kind].push(span);
+    const going = times >= (kind === 'DISSOLVE' ? 3 : 2) ? goesAway(span) : null;
+    if (!going) continue;
+    result[kind].push(span);
+    for (const { i, part } of going) if (i >= span.start) parts.set(i, part);
   }
-  return result;
+  return { keys: result, parts };
 }
 
 /** When one picture turns into another, that is one cut at the end of the transition. */
@@ -194,13 +239,15 @@ function findBlurs(
   skip: (i: number) => boolean,
   alike: (a: number, b: number) => number,
   hanging: (i: number) => boolean,
-): { blurs: Record<BlurKind, Span[]>; blurred: boolean[] } {
+): { blurs: Record<BlurKind, Span[]>; strengths: (FrameLook | null)[] } {
   const visible = (i: number) => !!sharp[i] && !skip(i) && sharp[i].detail > 12;
   const usual = middleOf(sharp.filter((_, i) => visible(i)).map(({ all }) => all), 0.6);
   const reach = seconds(0.7);
   const shotOf = (i: number) => cuts.findLastIndex(({ start }) => start <= i);
-  const kinds = sharp.map((now, i) => {
+  const strengths: (FrameLook | null)[] = sharp.map(() => null);
+  const kinds = sharp.map((now, i): BlurKind | null => {
     if (!visible(i)) return null;
+    const blurredBy = (sharpness: number) => round(Math.max(0, Math.min(1, 1 - sharpness)));
     // Compared with the sharpest frame nearby that shows the same.
     let best = now;
     for (let j = Math.max(0, i - reach); j <= Math.min(sharp.length - 1, i + reach); j++) {
@@ -216,13 +263,19 @@ function findBlurs(
     const strict = known ? 1 : 0.7;
     const lowest = 0.62 * strict;
     if (Math.min(outward, around) < lowest && Math.min(now.outward, now.around) < 0.6 && Math.min(outward / around, around / outward) < Math.min(0.72 * strict, line * 1.25)) {
+      strengths[i] = { blur: blurredBy(Math.min(outward, around)) };
       return outward < around ? 'RADIAL_BLUR' : 'SPIN_BLUR';
     }
     const lowestAt = along.indexOf(Math.min(...along));
     // Blur never makes another direction sharper. A thin line or grain on top does.
-    if (line < 0.6 * strict && along[lowestAt]! < lowest && now.along[lowestAt]! < 0.5 && along[(lowestAt + 4) % 8]! < 1.1) return 'DIRECTIONAL_BLUR';
+    if (line < 0.6 * strict && along[lowestAt]! < lowest && now.along[lowestAt]! < 0.5 && along[(lowestAt + 4) % 8]! < 1.1) {
+      strengths[i] = { blur: blurredBy(along[lowestAt]!), angle: directionOf(along) };
+      return 'DIRECTIONAL_BLUR';
+    }
     // Some pictures are soft by nature, so this one needs a sharp frame of the same picture.
-    return known && now.all < Math.min(0.9, 0.65 * Math.max(best.all, usual * 0.8)) ? 'BLUR' : null;
+    if (!known || now.all >= Math.min(0.9, 0.65 * Math.max(best.all, usual * 0.8))) return null;
+    strengths[i] = { blur: blurredBy(now.all / best.all) };
+    return 'BLUR';
   });
   // A blur that comes and goes is weakest at its ends, where its kind is hard to tell.
   const result = { BLUR: [], DIRECTIONAL_BLUR: [], RADIAL_BLUR: [], SPIN_BLUR: [] } as Record<BlurKind, Span[]>;
@@ -244,7 +297,18 @@ function findBlurs(
       }
     }
   }
-  return { blurs: result, blurred: kinds.map((kind) => kind !== null) };
+  return { blurs: result, strengths };
+}
+
+/** The direction a blur goes, from how much each of the eight directions lost. */
+function directionOf(along: number[]): number {
+  let [x, y] = [0, 0];
+  along.forEach((value, d) => {
+    // Opposite directions are the same, so the angles count double.
+    x += (1 - value) * Math.cos((d * Math.PI) / 4);
+    y += (1 - value) * Math.sin((d * Math.PI) / 4);
+  });
+  return Math.round((Math.atan2(y, x) * 90) / Math.PI + 180) % 180;
 }
 
 /** Looks a little ahead and back from every frame, to see whether it is made of what is there. */

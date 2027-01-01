@@ -63,7 +63,7 @@ function brightness(image: Uint8Array) {
 export function analyze(frames: Frames): ClipAnalysis {
   const { fps, images } = frames;
   const count = images.length;
-  if (count < 2) return { findings: [], track: images.map(() => [0, 0, 1, 0, 1]), cards: images.map(() => []) };
+  if (count < 2) return { findings: [], track: images.map(() => [0, 0, 1, 0, 1]), cards: images.map(() => []), looks: images.map(() => ({})) };
   const found = findCards(frames.outlines);
   const { black } = found;
   const dark = isDark(images);
@@ -102,7 +102,7 @@ export function analyze(frames: Frames): ClipAnalysis {
   const flashes = findFlashes(images, steps, fps).filter(({ start }) => !inBlack(start));
   const { cuts: jumps, oneFramers } = findCuts(steps, flashes, blacks, compare, alikeInColor, count, fps);
 
-  const { looks, cuts } = findLooks(frames, {
+  const { looks, cuts, strengths } = findLooks(frames, {
     steps,
     cuts: jumps,
     hanging: (i) => found.cards[i]!.length > 0,
@@ -166,7 +166,7 @@ export function analyze(frames: Frames): ClipAnalysis {
       endMs: Math.floor((end * 1000) / fps),
     })),
   ).sort((a, b) => a.startMs - b.startMs || FINDING_TYPES.indexOf(a.type) - FINDING_TYPES.indexOf(b.type));
-  return { findings, track: followPicture(steps, compare, { cuts, oneFramers, flashes: [...flashes, ...blacks] }), cards };
+  return { findings, track: followPicture(steps, compare, { cuts, oneFramers, flashes: [...flashes, ...blacks] }), cards, looks: strengths };
 }
 
 function isDark(images: Uint8Array[]) {
