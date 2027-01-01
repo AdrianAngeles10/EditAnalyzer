@@ -1,5 +1,5 @@
 import { memo } from 'react';
-import { Link } from 'react-router';
+import { Link } from './Links';
 import type { FindingType, Step } from '../api/types';
 import { FINDINGS } from '../lib/findings';
 import { formatTime } from '../lib/frames';

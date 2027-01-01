@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link } from 'react-router';
+import { Link } from '../components/Links';
 import { deleteEffect, fetchOwnEffects } from '../api/client';
 import type { OwnEffectSummary } from '../api/types';
 import { LoadFailed } from '../components/LoadFailed';
@@ -13,7 +13,7 @@ const OWN_EFFECTS_KEY = ['saved', 'own-effects'];
 export function MyEffectsPage() {
   return (
     <RequireUser>
-      <Panel path={[{ label: 'my-effects' }]}>
+      <Panel path={[{ label: 'my effects' }]}>
         <title>My effects | EditorAnalyzer</title>
         <div className="page-heading">
           <h1>My effects</h1>

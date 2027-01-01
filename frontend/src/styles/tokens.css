@@ -21,11 +21,11 @@
   color-scheme: dark;
 
   --page: #000;
-  --panel: #070708;
-  --raised: #111113;
-  --field: #0b0b0d;
+  --panel: #08080a;
+  --raised: #131317;
+  --field: #0e0e11;
   --well: #000;
-  --line: #1c1c20;
+  --line: #1d1d22;
   /* Clear enough to show where a control ends. */
   --edge: #62626b;
   --ink: #dcdce1;
@@ -42,13 +42,19 @@
   --camera: #90bbba;
   --color: #cea0a7;
 
-  /* Thin even letters for names, places and numbers, plain ones for reading. */
-  --display: 'JetBrains Mono', Consolas, monospace;
+  /* One family, very thin when it is large. Times and numbers get even letters. */
+  --display: Inter, 'Segoe UI', system-ui, sans-serif;
   --body: Inter, 'Segoe UI', system-ui, sans-serif;
   --mono: 'JetBrains Mono', Consolas, monospace;
 
-  --corner: 4px;
-  --gutter: clamp(0.75rem, 2vw, 1.5rem);
+  /* Large things are rounder than small ones. */
+  --corner: 10px;
+  --corner-media: 16px;
+  --corner-sheet: 32px;
+
+  /* Starts fast and lands softly, for everything that moves. */
+  --land: cubic-bezier(0.16, 1, 0.3, 1);
+  --gutter: clamp(1.1rem, 4.2vw, 4.5rem);
 }
 
 [data-type='TRANSITION'] {

@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import { Link, useBlocker, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
+import { useBlocker, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
+import { Link } from '../components/Links';
 import {
   ApiError,
   fetchOwnEffect,
@@ -218,7 +219,7 @@ function EffectEditor({ effect, software, source }: EditorProps) {
   const status = effect?.status ?? 'DRAFT';
   return (
     <Panel
-      path={[{ label: 'my-effects', to: '/my-effects' }, { label: effect?.slug ?? 'new' }]}
+      path={[{ label: 'my effects', to: '/my-effects' }, { label: effect?.slug ?? 'new' }]}
       note={EFFECT_STATUS_LABELS[status]}
     >
       <div className="effect-editor" data-type={form.type}>

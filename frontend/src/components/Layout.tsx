@@ -1,9 +1,13 @@
-import { Link, NavLink, Outlet, ScrollRestoration, useLocation } from 'react-router';
+import { Outlet, ScrollRestoration, useLocation } from 'react-router';
+import { Link, NavLink } from './Links';
 import { loginPath } from '../lib/navigation';
+import { usePageFlow } from '../lib/use-page-flow';
 import { ShortcutsHelp } from './ShortcutsHelp';
+import { Stage } from './Stage';
 import { useLogOut, useUser } from '../lib/user';
 
 export function Layout() {
+  usePageFlow();
   const user = useUser();
   const logOut = useLogOut();
   const { pathname, search } = useLocation();
@@ -14,22 +18,23 @@ export function Layout() {
       <a className="skip-link" href="#content">
         Skip to content
       </a>
+      <Stage />
       <header className="site-header">
         <div className="site-bar">
           <Link className="site-name" to="/">
             EditorAnalyzer
           </Link>
           <nav className="main-nav" aria-label="Main">
-            <NavLink to="/" end>
+            <Tab to="/" end>
               Effects
-            </NavLink>
-            <NavLink to="/questions">Questions</NavLink>
+            </Tab>
+            <Tab to="/questions">Questions</Tab>
             {user && (
               <>
-                <NavLink to="/my-list">My list</NavLink>
-                <NavLink to="/my-effects">My effects</NavLink>
-                <NavLink to="/my-clips">My clips</NavLink>
-                {user.role === 'ADMIN' && <NavLink to="/admin">Admin</NavLink>}
+                <Tab to="/my-list">My list</Tab>
+                <Tab to="/my-effects">My effects</Tab>
+                <Tab to="/my-clips">My clips</Tab>
+                {user.role === 'ADMIN' && <Tab to="/admin">Admin</Tab>}
               </>
             )}
           </nav>
@@ -51,14 +56,30 @@ export function Layout() {
           </div>
         </div>
       </header>
-      <main id="content">
-        <Outlet />
-      </main>
-      <footer className="site-footer">
-        <Link to="/questions/new">Ask other editors</Link>
-        <ShortcutsHelp />
-      </footer>
+      <div className="page">
+        <main id="content">
+          <Outlet />
+        </main>
+        <footer className="site-footer">
+          <Link to="/questions/new">Ask other editors</Link>
+          <ShortcutsHelp />
+        </footer>
+      </div>
       <ScrollRestoration />
     </>
+  );
+}
+
+/** The mark below the open tab is its own element, so it can travel from tab to tab. */
+function Tab({ children, ...link }: { to: string; end?: boolean; children: string }) {
+  return (
+    <NavLink {...link}>
+      {({ isActive }) => (
+        <>
+          {children}
+          {isActive && <span className="tab-mark" />}
+        </>
+      )}
+    </NavLink>
   );
 }

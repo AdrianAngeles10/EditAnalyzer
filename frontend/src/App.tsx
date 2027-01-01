@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useState } from 'react';
-import { createBrowserRouter, Link, RouterProvider, type RouteObject } from 'react-router';
+import { createBrowserRouter, RouterProvider, type RouteObject } from 'react-router';
+import { Link } from './components/Links';
 import { ApiError } from './api/client';
 import { Layout } from './components/Layout';
 import { Message } from './components/Message';

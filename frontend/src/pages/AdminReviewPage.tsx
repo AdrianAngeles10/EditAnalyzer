@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { useNavigate, useParams } from 'react-router';
+import { Link } from '../components/Links';
 import { ApiError, fetchReview, publishEffect, removePost, sendBackEffect } from '../api/client';
 import type { ReviewedEffect } from '../api/types';
 import { EffectView } from '../components/EffectView';
@@ -48,7 +49,7 @@ function Review({ id, review, onReload }: { id: string; review: ReviewedEffect; 
   const decide = useMutation({
     mutationFn: (decision: () => Promise<void>) => decision(),
     onSuccess: async () => {
-      await navigate(BACK);
+      await navigate(BACK, { viewTransition: true });
       await client.invalidateQueries();
     },
   });

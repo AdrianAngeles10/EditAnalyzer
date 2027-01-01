@@ -1,5 +1,6 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { Link, useSearchParams } from 'react-router';
+import { useSearchParams } from 'react-router';
+import { Link } from '../components/Links';
 import { fetchQuestions } from '../api/client';
 import { Byline } from '../components/Byline';
 import { Message } from '../components/Message';

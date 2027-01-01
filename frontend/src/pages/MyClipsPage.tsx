@@ -29,7 +29,7 @@ export function MyClipsPage() {
   if (loggedOut) return <Navigate to={loginPath('/my-clips')} replace />;
 
   return (
-    <Panel path={[{ label: 'my-clips' }]} note={clips.data && clips.data.length > 0 && `${clips.data.length} uploaded`}>
+    <Panel path={[{ label: 'my clips' }]} note={clips.data && clips.data.length > 0 && `${clips.data.length} uploaded`}>
       <title>My clips | EditorAnalyzer</title>
       <h1>My clips</h1>
       <UploadForm onUploaded={({ id }) => open(id)} />

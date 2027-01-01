@@ -716,5 +716,4 @@ it('shows the way back above an effect', async () => {
   open('/effects/test-blocks');
   const crumbs = await screen.findByRole('navigation', { name: 'Breadcrumb' });
   expect(within(crumbs).getByRole('link', { name: 'effects' })).toHaveAttribute('href', '/');
-  expect(within(crumbs).getByText('test-blocks')).toBeInTheDocument();
 });

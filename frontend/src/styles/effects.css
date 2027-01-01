@@ -1,71 +1,80 @@
-/* The front page */
+/* The front page: words in front of the card, and a sheet that slides over both */
 
-.hero .panel-body {
+.hero {
+  position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 1.25fr) minmax(16rem, 1fr);
-  align-items: center;
-  gap: 1rem 2.5rem;
+  min-height: calc(100svh - 4.25rem);
   padding-block: 0;
 }
 
-.hero-words {
+.hero .panel-body {
   display: grid;
-  gap: 1.75rem;
-  padding-block: clamp(2.5rem, 6vw, 5rem);
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  align-items: center;
+}
+
+.hero-words {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  gap: clamp(2rem, 5vh, 3.25rem);
+  padding-bottom: 5vh;
+  pointer-events: none;
+}
+
+.hero-words > * {
+  pointer-events: auto;
 }
 
 .hero h1 {
-  font-size: clamp(2rem, 1.3rem + 2.6vw, 3.6rem);
+  font-size: clamp(3rem, 7.4vw, 8.25rem);
+  line-height: 0.96;
+  letter-spacing: -0.06em;
+  pointer-events: none;
 }
 
-.moving-card {
-  position: relative;
-  align-self: stretch;
-  min-height: 19rem;
-  overflow: hidden;
+.hero h1 span {
+  display: inline-block;
+}
+
+.grab-area {
+  position: absolute;
+  inset: 0 0 0 44%;
   cursor: grab;
-  user-select: none;
   /* Swiping up and down on a phone still scrolls the page. */
   touch-action: pan-y;
 }
 
-.moving-card:active {
+.grab-area:active {
   cursor: grabbing;
-}
-
-.moving-card svg {
-  position: absolute;
-  inset: 0 0 1.5rem;
-  width: 100%;
-  height: calc(100% - 1.5rem);
-  overflow: visible;
-  stroke-linejoin: round;
-}
-
-.moving-card p {
-  position: absolute;
-  right: 0;
-  bottom: 0.9rem;
-  white-space: pre;
 }
 
 .search {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
   gap: 0.5rem;
-  max-width: 46rem;
+  max-width: 41rem;
+  padding: 0.45rem;
+  border: 1px solid #2b2b31;
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--field) 78%, transparent);
+  backdrop-filter: blur(14px);
+  transition: border-color 0.25s;
 }
 
-.search label {
-  grid-column: 1 / -1;
+.search:hover,
+.search:focus-within {
+  border-color: var(--edge);
 }
 
 .search input {
-  min-height: 3.25rem;
-  padding: 0 1rem;
-  border: 1px solid var(--edge);
-  border-radius: var(--corner);
-  background: var(--field);
+  min-height: 3.1rem;
+  padding: 0 1.25rem;
+  border: 0;
+  border-radius: 99px;
+  outline-offset: -3px;
+  background: none;
   color: var(--ink);
   font-size: 1.1rem;
   text-overflow: ellipsis;
@@ -77,20 +86,56 @@
 }
 
 .search button {
-  padding-inline: 1.5rem;
+  min-height: 3.1rem;
+  padding-inline: 1.7rem;
   border-color: var(--accent);
   background: var(--accent);
   color: var(--on-light);
   font-weight: 500;
 }
 
+.search button:hover:not(:disabled) {
+  background: #e6e3ee;
+}
+
+.sheet {
+  position: relative;
+  z-index: 1;
+  min-width: 0;
+  border-top: 1px solid #26262c;
+  border-radius: var(--corner-sheet) var(--corner-sheet) 0 0;
+  background: var(--panel);
+}
+
+.sheet + * {
+  background: var(--panel);
+}
+
+.page:has(.sheet) .site-footer {
+  max-width: none;
+  background: var(--panel);
+}
+
+.sheet > .panel + .panel {
+  padding-top: 0;
+}
+
 /* Finding effects */
+
+.effects-panel .panel-bar {
+  float: right;
+  margin: 1.1rem 0 0;
+}
 
 .filters {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.75rem 1.25rem;
-  margin-block: 0 1.6rem;
+  gap: 0.75rem 1.5rem;
+  margin-block: 1.75rem 2rem;
+}
+
+.filters label {
+  color: var(--ink-soft);
 }
 
 .type-filter,
@@ -105,8 +150,7 @@
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
-  border-color: var(--line);
-  border-radius: 99px;
+  border-color: transparent;
   color: var(--ink-soft);
 }
 
@@ -118,8 +162,8 @@
 .type-filter button[data-type]::before,
 .type-filter button[data-finding]::before {
   content: '';
-  width: 0.65rem;
-  height: 0.65rem;
+  width: 0.5rem;
+  height: 0.5rem;
   border-radius: 50%;
   background: var(--label);
 }
@@ -147,55 +191,77 @@
 
 .effect-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(13rem, 44%), 1fr));
-  gap: 1rem;
+  grid-template-columns: repeat(auto-fill, minmax(min(15rem, 44%), 1fr));
+  grid-auto-flow: dense;
+  gap: clamp(1rem, 2vw, 1.75rem) clamp(0.9rem, 1.6vw, 1.5rem);
   list-style: none;
 }
 
 .effect-grid > li {
   display: grid;
   align-content: start;
+  min-width: 0;
 }
 
 .effect-grid a {
   display: grid;
   grid-template-columns: 1fr auto;
-  align-content: start;
+  grid-template-rows: 1fr auto auto;
   align-items: baseline;
-  gap: 0.15rem 0.5rem;
+  gap: 0.1rem 0.75rem;
   height: 100%;
-  padding-bottom: 0.8rem;
-  overflow: hidden;
-  border: 1px solid var(--line);
-  border-radius: var(--corner);
+  border-radius: var(--corner-media);
   text-decoration: none;
 }
 
-.effect-grid a:hover {
-  border-color: var(--edge);
-}
-
-.effect-grid a > :not(video) {
-  margin-inline: 0.8rem;
-}
-
-.effect-grid a > .placeholder-tag {
-  margin-left: 0;
-}
-
-.effect-grid video {
+.effect-picture {
+  position: relative;
   grid-column: 1 / -1;
-  width: 100%;
+  align-self: stretch;
   aspect-ratio: 4 / 5;
-  object-fit: cover;
-  border-bottom: 1px solid var(--line);
+  min-height: 0;
+  overflow: hidden;
+  border-radius: var(--corner-media);
   background: var(--well);
+}
+
+.effect-picture video {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: scale 0.9s var(--land);
+}
+
+.effect-grid a:hover video {
+  scale: 1.045;
+}
+
+/* The first one is the largest, so the wall has a place to start looking. */
+@media (min-width: 70rem) {
+  .effects-panel .effect-grid:has(> :nth-child(6)) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .effects-panel .effect-grid:has(> :nth-child(6)) > :first-child {
+    grid-area: span 2 / span 2;
+    align-content: stretch;
+  }
+
+  .effects-panel .effect-grid:has(> :nth-child(6)) > :first-child .effect-picture {
+    aspect-ratio: auto;
+  }
+
+  .effects-panel .effect-grid:has(> :nth-child(6)) > :first-child .effect-name {
+    font: 300 1.6rem/1.3 var(--display);
+    letter-spacing: -0.03em;
+  }
 }
 
 .effect-name {
   grid-column: 1 / -1;
-  margin-top: 0.5rem;
-  font-weight: 600;
+  margin-top: 0.7rem;
+  font-weight: 500;
 }
 
 .effect-grid .effect-type {
@@ -205,18 +271,8 @@
 
 .placeholder-tag,
 .placeholder-note {
-  border: 1px dashed var(--edge);
-  border-radius: 4px;
   color: var(--ink-soft);
   font-size: 0.85rem;
-}
-
-.placeholder-tag {
-  padding: 0 0.4rem;
-}
-
-.placeholder-note {
-  padding: 0.5rem 0.75rem;
 }
 
 .pages {
@@ -254,23 +310,24 @@
 
 .effect {
   display: grid;
-  grid-template-columns: minmax(0, 1.7fr) minmax(18rem, 1fr);
+  grid-template-columns: minmax(0, 1.75fr) minmax(19rem, 1fr);
   grid-template-areas: 'player header' 'player breakdown';
   grid-template-rows: auto 1fr;
-  gap: 1.75rem clamp(1.5rem, 3vw, 3rem);
+  gap: 2.5rem clamp(2rem, 4.5vw, 4.5rem);
 }
 
 .effect-header {
   grid-area: header;
   display: grid;
   justify-items: start;
-  gap: 0.75rem;
+  gap: 0.9rem;
+}
+
+.effect-header h1 {
+  font-size: clamp(2.3rem, 1.4rem + 2.6vw, 3.9rem);
 }
 
 .effect-header .effect-type {
-  padding: 0.05rem 0.6rem;
-  border: 1px solid var(--label);
-  border-radius: 99px;
   color: var(--label);
   font-size: 0.9rem;
 }
@@ -297,8 +354,9 @@
   position: relative;
   display: grid;
   gap: 0.3rem;
-  padding: 0.9rem 0.75rem 0.9rem 3.1rem;
-  border-top: 1px solid var(--line);
+  padding: 1.1rem 0.9rem 1.1rem 3.2rem;
+  border-radius: var(--corner-media);
+  transition: background-color 0.3s;
   counter-increment: step;
 }
 
@@ -310,13 +368,16 @@
 .steps li::before {
   content: counter(step);
   position: absolute;
-  top: 0.8rem;
-  left: 0.6rem;
-  min-width: 1.75rem;
-  border: 1px solid var(--label);
-  border-radius: 4px;
-  font: 600 0.9rem/1.6rem var(--mono);
+  top: 1.05rem;
+  left: 0.9rem;
+  min-width: 1.6rem;
+  border-radius: 99px;
+  color: var(--label);
+  font: 400 0.85rem/1.6rem var(--mono);
   text-align: center;
+  transition:
+    background-color 0.3s,
+    color 0.3s;
 }
 
 .steps li[aria-current] {
@@ -368,10 +429,31 @@ figcaption {
 @media (max-width: 56rem) {
   .hero .panel-body {
     grid-template-columns: minmax(0, 1fr);
+    align-items: end;
   }
 
   .hero-words {
-    padding-bottom: 0;
+    padding-bottom: 8vh;
+  }
+
+  .hero h1 {
+    font-size: clamp(3rem, 15vw, 6rem);
+  }
+
+  .grab-area {
+    inset: 0 0 45%;
+  }
+
+  .search input {
+    font-size: 1rem;
+  }
+
+  .search button {
+    padding-inline: 1.2rem;
+  }
+
+  .sheet {
+    border-radius: 24px 24px 0 0;
   }
 
   .effect {

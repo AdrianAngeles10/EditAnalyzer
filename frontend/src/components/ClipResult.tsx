@@ -42,7 +42,7 @@ export function ClipResult({ id, onClose }: Props) {
   return (
     <Panel
       className="clip-result"
-      path={[{ label: 'my-clips', to: '/my-clips' }, { label: upload.data?.fileName ?? 'clip' }]}
+      path={[{ label: 'my clips', to: '/my-clips' }, { label: upload.data?.fileName ?? 'clip' }]}
     >
       <header>
         <h2>{upload.data?.fileName ?? 'Your clip'}</h2>

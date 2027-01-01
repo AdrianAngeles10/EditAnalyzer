@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { useNavigate, useParams } from 'react-router';
+import { Link } from '../components/Links';
 import {
   acceptAnswer,
   addAnswer,
@@ -50,7 +51,7 @@ function QuestionView({ question }: { question: QuestionDetail }) {
   const remove = useMutation({
     mutationFn: () => deleteQuestion(question.id),
     onSuccess: async () => {
-      await navigate('/questions');
+      await navigate('/questions', { viewTransition: true });
       client.removeQueries({ queryKey: ['question', question.id] });
       await client.invalidateQueries({ queryKey: ['questions'] });
     },

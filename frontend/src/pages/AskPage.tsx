@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useRef, useState, type FormEvent } from 'react';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
+import { useNavigate, useParams, useSearchParams } from 'react-router';
+import { Link } from '../components/Links';
 import { ApiError, fetchQuestion, saveQuestion } from '../api/client';
 import type { QuestionDetail } from '../api/types';
 import { ClipField, useReadyClips } from '../components/ClipField';
@@ -60,7 +61,7 @@ function AskForm({ question }: { question: QuestionDetail | null }) {
     onSuccess: (saved) => {
       client.setQueryData(['question', saved.id], saved);
       void client.invalidateQueries({ queryKey: ['questions'] });
-      return navigate(`/questions/${saved.id}`);
+      return navigate(`/questions/${saved.id}`, { viewTransition: true });
     },
   });
   const error = save.error;

@@ -1,6 +1,7 @@
 import { useMutation } from '@tanstack/react-query';
 import type { FormEvent } from 'react';
-import { Link, Navigate, useNavigate, useSearchParams } from 'react-router';
+import { Navigate, useNavigate, useSearchParams } from 'react-router';
+import { Link } from '../components/Links';
 import { ApiError, logIn, register } from '../api/client';
 import { FormField } from '../components/FormField';
 import { Panel } from '../components/Panel';
@@ -23,7 +24,7 @@ export function AccountPage({ mode }: { mode: 'login' | 'signup' }) {
       return signingUp ? register({ ...details, username: text('username') }) : logIn(details);
     },
     onSuccess: async (account) => {
-      await navigate(next, { replace: true });
+      await navigate(next, { replace: true, viewTransition: true });
       setUser(account);
     },
   });

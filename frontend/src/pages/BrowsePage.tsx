@@ -1,12 +1,12 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { Link, useSearchParams } from 'react-router';
+import { useSearchParams } from 'react-router';
+import { Link } from '../components/Links';
 import { fetchEffects, fetchSoftware } from '../api/client';
 import { DIFFICULTIES, EFFECT_TYPES } from '../api/types';
 import { EffectCardLink } from '../components/EffectCardLink';
 import { ClipResult } from '../components/ClipResult';
 import { LoadFailed } from '../components/LoadFailed';
 import { Message } from '../components/Message';
-import { MovingCard } from '../components/MovingCard';
 import { Panel } from '../components/Panel';
 import { Pager } from '../components/Pager';
 import { SearchForm } from '../components/SearchForm';
@@ -55,11 +55,16 @@ export function BrowsePage() {
       <title>{q ? `${q} | EditorAnalyzer` : 'Effects | EditorAnalyzer'}</title>
       <Panel className="hero" path={[{ label: 'find' }]}>
         <div className="hero-words">
-          <h1>Find the effect you saw</h1>
+          <h1>
+            <span>Find the</span> <span>effect you saw</span>
+          </h1>
           <SearchForm query={q} onSearch={(text) => change('q', text)} />
         </div>
-        <MovingCard />
+        {/* The card hangs behind the page. This is where it can be reached. */}
+        <div className="grab-area" data-grab aria-hidden />
       </Panel>
+
+      <div className="sheet">
 
       <Panel id="upload" className="upload-panel" path={[{ label: 'upload' }]}>
         <div>
@@ -79,8 +84,8 @@ export function BrowsePage() {
       </Panel>
       {user && clip && <ClipResult key={clip} id={clip} onClose={() => change('clip', '')} />}
 
-      <Panel path={[{ label: 'effects' }]} note={effects.data && countOf(effects.data.totalItems)}>
-        <h2 className="visually-hidden">Effects</h2>
+      <Panel className="effects-panel" path={[{ label: 'effects' }]} note={effects.data && countOf(effects.data.totalItems)}>
+        <h2>Effects</h2>
         <div className="filters">
           <div className="type-filter" role="group" aria-label="Type">
             <button type="button" aria-pressed={!type} onClick={() => change('type', '')}>
@@ -178,6 +183,7 @@ export function BrowsePage() {
           </>
         )}
       </Panel>
+      </div>
     </>
   );
 }

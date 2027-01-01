@@ -1,6 +1,7 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Link, Navigate, useSearchParams } from 'react-router';
+import { Navigate, useSearchParams } from 'react-router';
+import { Link } from '../components/Links';
 import { ApiError, fetchSaved } from '../api/client';
 import type { SavedPage } from '../api/types';
 import { EffectCardLink } from '../components/EffectCardLink';
@@ -30,7 +31,7 @@ export function MyListPage() {
 
   return (
     <Panel
-      path={[{ label: 'my-list' }]}
+      path={[{ label: 'my list' }]}
       note={saved.data && saved.data.totalItems > 0 && `${saved.data.totalItems} saved`}
     >
       <title>My list | EditorAnalyzer</title>

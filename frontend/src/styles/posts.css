@@ -25,9 +25,9 @@
 
 .solved-tag {
   justify-self: start;
-  padding: 0.05rem 0.5rem;
-  border-radius: 4px;
-  background: var(--ink);
+  padding: 0.05rem 0.7rem;
+  border-radius: 99px;
+  background: var(--accent);
   color: var(--on-light);
   font-size: 0.9rem;
 }
@@ -45,8 +45,9 @@
 }
 
 .best-answer {
-  padding-inline: 1rem;
-  border-top-color: var(--edge);
+  padding-inline: 1.25rem;
+  border: 0;
+  border-radius: var(--corner-media);
   background: var(--raised);
 }
 
@@ -146,5 +147,6 @@
   margin-top: 2rem;
   padding-block: 1rem;
   border-top: 1px solid var(--line);
-  background: var(--panel);
+  background: color-mix(in srgb, var(--page) 85%, transparent);
+  backdrop-filter: blur(14px);
 }

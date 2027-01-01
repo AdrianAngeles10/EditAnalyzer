@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
-import { Link, useParams } from 'react-router';
+import { useParams } from 'react-router';
+import { Link } from '../components/Links';
 import { ApiError, fetchEffect } from '../api/client';
 import { EffectView } from '../components/EffectView';
 import { Message } from '../components/Message';
