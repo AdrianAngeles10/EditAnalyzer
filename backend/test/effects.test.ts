@@ -109,11 +109,11 @@ describe('GET /api/effects', () => {
 
   it('splits results into pages without repeating or skipping', async () => {
     // The same publish time on purpose: the order must still be stable.
-    for (let n = 0; n < 25; n++) await addEffect({ slug: `effect-${n}` });
+    for (let n = 0; n < 46; n++) await addEffect({ slug: `effect-${n}` });
     const first = await request(app).get('/api/effects').expect(200);
-    expect(first.body).toMatchObject({ page: 1, pageSize: 24, totalItems: 25, totalPages: 2 });
+    expect(first.body).toMatchObject({ page: 1, pageSize: 45, totalItems: 46, totalPages: 2 });
     const all = [...(await slugs('?page=1')), ...(await slugs('?page=2'))];
-    expect(new Set(all).size).toBe(25);
+    expect(new Set(all).size).toBe(46);
     expect(await slugs('?page=3')).toEqual([]);
   });
 

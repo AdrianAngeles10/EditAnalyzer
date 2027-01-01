@@ -2,7 +2,8 @@ import type { Pool } from 'pg';
 import type { EffectCard, EffectDetail, EffectPage, Software } from '../../../frontend/src/api/types.ts';
 import type { EffectFilters } from './filters.ts';
 
-export const PAGE_SIZE = 24;
+// The first card of the wall is as big as four, so 45 cards fill 48 places: full rows of 3 or 4.
+export const PAGE_SIZE = 45;
 
 // One effect matches when a single breakdown fits both the software and the difficulty.
 const MATCHES = `
