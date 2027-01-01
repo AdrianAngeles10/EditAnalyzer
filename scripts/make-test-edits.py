@@ -688,7 +688,211 @@ def cards(name, rng):
     return edit
 
 
-STYLES = [jugg, flow, mograph, typography, candy, overlay, plain, cards]
+# Effects that change how the picture looks -------------------------------------------------------
+
+
+def directional(picture, length, angle):
+    size = max(3, int(length)) | 1
+    line = np.zeros((size, size), np.float32)
+    middle = size // 2
+    dx, dy = math.cos(angle) * middle, math.sin(angle) * middle
+    cv2.line(line, (round(middle - dx), round(middle - dy)), (round(middle + dx), round(middle + dy)), 1)
+    return cv2.filter2D(picture, -1, line / line.sum(), borderType=cv2.BORDER_REFLECT_101)
+
+
+def average(picture, moves):
+    total = np.zeros(picture.shape, np.float32)
+    for scale, angle in moves:
+        place = matrix(W, H, W / 2, H / 2, scale, angle)
+        total += cv2.warpAffine(picture, place, (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT_101)
+    return np.uint8(total / len(moves))
+
+
+GRID_Y, GRID_X = np.mgrid[0:H, 0:W].astype(np.float32)
+
+
+def bulge(picture, amount):
+    """Like Optics Compensation: straight lines bend, more so towards the edges."""
+    x, y = (GRID_X - W / 2) / (W / 2), (GRID_Y - H / 2) / (W / 2)
+    by = 1 + amount * (x * x + y * y)
+    return cv2.remap(picture, x * by * W / 2 + W / 2, y * by * W / 2 + H / 2, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT_101)
+
+
+def luma(picture):
+    return cv2.cvtColor(picture, cv2.COLOR_RGB2GRAY).astype(np.float32)
+
+
+def cover(top, below, amount):
+    return np.uint8(top * amount[:, :, None] + below * (1 - amount[:, :, None]))
+
+
+def hue_turn(picture, turn):
+    hsv = cv2.cvtColor(picture, cv2.COLOR_RGB2HSV)
+    hsv[:, :, 0] = np.uint8((hsv[:, :, 0].astype(int) + int(turn * 180)) % 180)
+    return cv2.cvtColor(hsv, cv2.COLOR_HSV2RGB)
+
+
+class LookEdit(Edit):
+    """Shots that drift slowly, with an effect on top of some of them."""
+
+    def __init__(self, name, fps, seconds, rng):
+        super().__init__(name, fps, seconds, rng)
+        self.looks = []
+
+    def frame(self, f):
+        picture = super().frame(f)
+        for start, end, change in self.looks:
+            if start <= f < end:
+                picture = change(picture, f, (f - start) / max(1, end - start - 1))
+        return picture
+
+    def look(self, kind, start, length, change):
+        end = min(start + length, self.count)
+        self.looks.append((start, end, change))
+        self.label(kind, start, end)
+
+    def next_art(self, f, frame):
+        """The coming shot, as it looks on its first frame."""
+        return view([art for start, art in self.shots if start > frame][0], self.where(f))
+
+
+def looks(name, rng, fps, kinds):
+    """One effect in each shot. Transitions end at the cut."""
+    edit = LookEdit(name, fps, 9, rng)
+    phase = rng.uniform(0, 6)
+    edit.move(0, edit.count, lambda f: (6 * math.sin(f / fps * 1.1 + phase), 4 * math.sin(f / fps * 1.4), 1.02, 0))
+    names, order = ["dusk", "sea", "fire", "forest", "night", "candy"], []
+    while len(order) < 8:
+        order += rng.sample(kinds, len(kinds))
+    start, before = 0, None
+    for kind in order:
+        if start > edit.count - edit.frames(1.0):
+            break
+        palette = rng.choice([p for p in names if p != before])
+        before = palette
+        # Only in a picture of many colors can one color be told from one brightness.
+        edit.shot(start, make_art(rng, palette, (shapes,) if kind == "COLOR_KEY" else (city, hills)))
+        length = edit.frames(rng.uniform(0.95, 1.25))
+        add_look(edit, kind, start + edit.frames(rng.uniform(0.3, 0.4)), start + length, rng)
+        start += length
+    if start < edit.count:
+        edit.shot(start, make_art(rng, rng.choice(names)))
+    return edit
+
+
+def add_look(edit, kind, start, cut, rng):
+    """cut is the first frame of the next shot."""
+    short = edit.frames(rng.uniform(0.25, 0.45))
+    pulse = lambda part: math.sin(math.pi * (0.12 + 0.76 * part))
+    if kind == "BLUR":
+        size = rng.uniform(5, 12)
+        edit.look(kind, start, short, lambda p, f, t: cv2.GaussianBlur(p, (0, 0), size * pulse(t)))
+    elif kind == "DIRECTIONAL_BLUR":
+        size, angle = rng.uniform(45, 100), rng.choice((0, 0, math.pi / 2, rng.uniform(0, math.pi)))
+        edit.look(kind, start, short, lambda p, f, t: directional(p, size * pulse(t), angle))
+    elif kind == "RADIAL_BLUR":
+        size = rng.uniform(0.18, 0.4)
+        edit.look(kind, start, short, lambda p, f, t: average(p, [(1 + size * pulse(t) * k / 24, 0) for k in range(25)]))
+    elif kind == "SPIN_BLUR":
+        size = rng.uniform(0.16, 0.4)
+        edit.look(kind, start, short, lambda p, f, t: average(p, [(1, size * pulse(t) * (k / 24 - 0.5)) for k in range(25)]))
+    elif kind == "WARP":
+        size = rng.choice((-0.16, -0.12, 0.15, 0.3))
+        edit.look(kind, start, short, lambda p, f, t: bulge(p, size * math.sin(math.pi * t)))
+    elif kind in ("LUMA_KEY", "COLOR_KEY"):
+        # The dark parts, or one color, disappear first and the rest follows.
+        onto_next = rng.random() < 0.5 and cut < edit.count - 2
+        begin = cut - short
+        color = rng.uniform(0, math.pi)
+
+        def key(p, f, t):
+            below = edit.next_art(f, f) if onto_next else np.zeros_like(p)
+            if kind == "LUMA_KEY":
+                value, limit = luma(p), 20 + 215 * t
+            else:
+                parts = p.astype(np.float32)
+                value = 128 + math.cos(color) * (parts[:, :, 0] - parts[:, :, 1]) + math.sin(color) * (parts[:, :, 2] - parts[:, :, 1])
+                limit = value.min() + (value.max() - value.min()) * (0.03 + 0.94 * t)
+            return cover(p, below, np.clip((value - limit) / 8 + 0.5, 0, 1))
+
+        edit.look(kind, begin, cut - begin, key)
+    elif kind == "DISSOLVE":
+        begin = cut - short
+        if cut < edit.count - 2:
+            edit.look(kind, begin, short, lambda p, f, t: cv2.addWeighted(p, 1 - (t * 0.9 + 0.05), edit.next_art(f, f), t * 0.9 + 0.05, 0))
+    elif kind == "DISPLACE":
+        begin = cut - edit.frames(rng.uniform(0.1, 0.17))
+        if cut < edit.count - 2:
+            noise = np.random.default_rng(rng.randrange(10**6))
+            field = [cv2.resize(noise.random((24, 14), np.float32), (W, H), interpolation=cv2.INTER_CUBIC) for _ in range(3)]
+            size = rng.uniform(250, 420)
+
+            def displace(p, f, t):
+                part = 0.2 + 0.6 * t
+                strength = size * (1 - abs(2 * part - 1) * 0.5) * np.clip((0.35 - np.abs(field[2] - part)) * 5, 0, 1)
+                at = GRID_X + (field[0] - 0.5) * strength, GRID_Y + (field[1] - 0.5) * strength
+                bent = [cv2.remap(q, *at, cv2.INTER_NEAREST, borderMode=cv2.BORDER_REFLECT_101) for q in (p, edit.next_art(f, f))]
+                return cover(bent[0], bent[1], np.float32(field[2] > part))
+
+            edit.look(kind, begin, cut - begin, displace)
+    elif kind == "RECOLOR":
+        turn = rng.choice((-1, 1)) * rng.uniform(0.35, 0.8)
+        edit.look(kind, start, cut - start, lambda p, f, t: hue_turn(p, turn * t))
+    elif kind == "BLACK_WHITE":
+        edit.look(kind, start, short, lambda p, f, t: cv2.cvtColor(cv2.cvtColor(p, cv2.COLOR_RGB2GRAY), cv2.COLOR_GRAY2RGB))
+    elif kind == "INVERT":
+        edit.look(kind, start, rng.randint(2, 6), lambda p, f, t: 255 - p)
+    elif kind == "MOSAIC":
+        size = rng.randint(14, 34)
+
+        def blocks(p, f, t):
+            small = cv2.resize(p, (max(4, W // size), max(4, H // size)), interpolation=cv2.INTER_AREA)
+            return cv2.resize(small, (W, H), interpolation=cv2.INTER_NEAREST)
+
+        edit.look(kind, start, short, blocks)
+    elif kind == "RGB_SPLIT":
+        dx, dy = rng.choice(((10, 0), (16, 0), (22, 0), (9, 9), (0, 14)))
+        edit.look(kind, start, short, lambda p, f, t: np.dstack([np.roll(p[:, :, k], ((k - 1) * dy, (k - 1) * dx), (0, 1)) for k in range(3)]))
+    elif kind == "BORDER":
+        color = [rng.randint(20, 220) for _ in range(3)]
+        sides, size = rng.choice(((1, 0), (0, 1), (1, 1))), rng.uniform(0.08, 0.2)
+
+        def close(p, f, t):
+            x, y = (int(side * size * ease_out(t * 2) * W) for side in sides)
+            framed = np.full_like(p, color, np.uint8)
+            framed[y : H - y, x : W - x] = p[y : H - y, x : W - x]
+            return framed
+
+        edit.look(kind, start, cut - start, close)
+
+
+BLURS = ["BLUR", "DIRECTIONAL_BLUR", "RADIAL_BLUR", "SPIN_BLUR"]
+KEYS = ["LUMA_KEY", "COLOR_KEY", "DISSOLVE", "DISPLACE"]
+COLORS = ["RECOLOR", "BLACK_WHITE", "INVERT", "RGB_SPLIT"]
+SHAPES = ["WARP", "BORDER", "MOSAIC"]
+
+
+def blurs(name, rng):
+    return looks(name, rng, 30, BLURS)
+
+
+def keys(name, rng):
+    return looks(name, rng, 24, KEYS)
+
+
+def colors(name, rng):
+    return looks(name, rng, 30, COLORS)
+
+
+def frames(name, rng):
+    return looks(name, rng, 30, SHAPES)
+
+
+def mixed(name, rng):
+    return looks(name, rng, 60, BLURS + KEYS + COLORS + SHAPES)
+
+
+STYLES = [jugg, flow, mograph, typography, candy, overlay, plain, cards, blurs, keys, colors, frames, mixed]
 
 
 def main():
