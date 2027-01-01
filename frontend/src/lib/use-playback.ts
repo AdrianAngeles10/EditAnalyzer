@@ -10,16 +10,20 @@ interface Options {
   selectedStep: Step | undefined;
   /** Where to open, in milliseconds. */
   startMs?: number;
+  /** Starts by itself, unless the person asked their device for less movement. */
+  autoPlay?: boolean;
 }
 
 /** Plays a video frame by frame. Knows nothing about buttons or how the player looks. */
-export function usePlayback({ clip, selectedStep, startMs }: Options) {
+export function usePlayback({ clip, selectedStep, startMs, autoPlay = false }: Options) {
   const video = useRef<HTMLVideoElement>(null);
   // The frame we last asked for. Seeking takes a moment, so fast key presses count from here.
   const [firstFrame] = useState(() => (startMs === undefined ? 0 : frameOfMs(clip, startMs)));
   const target = useRef(firstFrame);
   const [frame, setFrame] = useState(firstFrame);
   const [playing, setPlaying] = useState(false);
+  /** Whether it ever ran. Until then the picture carries a sign that it can be played. */
+  const [started, setStarted] = useState(false);
   const [speed, setSpeed] = useState(1);
   const [loop, setLoop] = useState<LoopMode>('clip');
 
@@ -87,6 +91,7 @@ export function usePlayback({ clip, selectedStep, startMs }: Options) {
     frame,
     lastFrame,
     playing,
+    started,
     speed,
     loop,
     setLoop,
@@ -101,12 +106,17 @@ export function usePlayback({ clip, selectedStep, startMs }: Options) {
     /** To put on the video element. */
     videoEvents: {
       onClick: togglePlay,
-      onPlay: () => setPlaying(true),
+      onPlay: () => {
+        setPlaying(true);
+        setStarted(true);
+      },
       onPause: () => setPlaying(false),
       onLoadedMetadata: () => {
         if (video.current) video.current.playbackRate = speed;
         // Replaces the poster with the real frame, so the picture matches the frame number.
         showFrame(target.current);
+        const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+        if (autoPlay && !started && !calm) video.current?.play().catch(() => undefined);
       },
     },
   };

@@ -199,3 +199,23 @@
     margin-left: 0;
   }
 }
+
+/* Only until it ran for the first time. The whole picture starts it. */
+.play-sign {
+  position: absolute;
+  inset: 0;
+  width: 4.5rem;
+  height: 4.5rem;
+  margin: auto;
+  border-radius: 50%;
+  background: var(--accent);
+  pointer-events: none;
+}
+
+.play-sign::before {
+  content: '';
+  position: absolute;
+  inset: 1.5rem 1.45rem 1.5rem 1.75rem;
+  background: var(--on-light);
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+}

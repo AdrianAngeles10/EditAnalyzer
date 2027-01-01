@@ -38,6 +38,8 @@ interface Props {
   controls?: Ref<PlayerControls>;
   /** Something to show next to the video that follows its frames. */
   beside?: (frame: number) => ReactNode;
+  /** Starts by itself. Not for places where people look for one frame. */
+  autoPlay?: boolean;
 }
 
 const NO_STEPS: Step[] = [];
@@ -54,6 +56,7 @@ export function EffectPlayer({
   tags,
   controls,
   beside,
+  autoPlay,
 }: Props) {
   const selectedStep = steps.find((step) => step.position === selected);
   const [failed, setFailed] = useState(false);
@@ -62,17 +65,17 @@ export function EffectPlayer({
     frame,
     lastFrame,
     playing,
+    started,
     speed,
     loop,
     setLoop,
     changeSpeed,
     togglePlay,
-    showFrame,
     goTo,
     move,
     videoEvents,
-  } = usePlayback({ clip, selectedStep, startMs: markMs });
-  useImperativeHandle(controls, () => ({ show: (ms) => showFrame(frameOfMs(clip, ms)) }), [clip, showFrame]);
+  } = usePlayback({ clip, selectedStep, startMs: markMs, autoPlay });
+  useImperativeHandle(controls, () => ({ show: (ms) => goTo(frameOfMs(clip, ms)) }), [clip, goTo]);
 
   const activeStep =
     steps.find((step) => {
@@ -86,9 +89,10 @@ export function EffectPlayer({
   const selectStep = useCallback(
     (step: Step) => {
       onSelect?.(step.position);
-      showFrame(stepFrames(clip, step).first);
+      // Stops there, because many of these are over within a frame or two.
+      goTo(stepFrames(clip, step).first);
     },
-    [clip, onSelect, showFrame],
+    [clip, onSelect, goTo],
   );
 
   const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
@@ -122,6 +126,7 @@ export function EffectPlayer({
             {...videoEvents}
             onError={() => setFailed(true)}
           />
+          {!started && !failed && <span className="play-sign" aria-hidden />}
           {failed && (
             <p className="player-error" role="alert">
               This clip did not load. Check your connection and reload the page.
@@ -130,17 +135,6 @@ export function EffectPlayer({
         </div>
         {beside?.(frame)}
       </div>
-
-      <Timeline
-        clip={clip}
-        steps={steps}
-        frame={frame}
-        activeStep={activeStep}
-        onSeek={goTo}
-        onSelectStep={selectStep}
-        markMs={markMs}
-        tags={tags}
-      />
 
       <div className="transport">
         <div className="transport-group">
@@ -183,6 +177,17 @@ export function EffectPlayer({
           Frame {frame} of {lastFrame}, {formatTime((frame * 1000 * clip.fpsDen) / clip.fpsNum)}
         </output>
       </div>
+
+      <Timeline
+        clip={clip}
+        steps={steps}
+        frame={frame}
+        activeStep={activeStep}
+        onSeek={goTo}
+        onSelectStep={selectStep}
+        markMs={markMs}
+        tags={tags}
+      />
     </section>
   );
 }

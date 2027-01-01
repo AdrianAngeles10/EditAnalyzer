@@ -59,6 +59,7 @@ export function EffectView({ effect, preview = false }: Props) {
         {/* A new key resets the player when the steps change. */}
         <EffectPlayer
           key={breakdown?.software.slug}
+          autoPlay
           title={effect.title}
           clip={effect.clip}
           steps={steps}
