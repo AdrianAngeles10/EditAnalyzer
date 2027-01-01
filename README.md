@@ -109,6 +109,12 @@ too, along with every other post that shows the same clip. Every decision is kep
 
 ## Uploads
 
+Choosing a clip opens a window with a preview, where people pick the part they want. The browser cuts
+that part out and sends only that, without sound, so the rest never leaves their computer. Cutting uses
+[Mediabunny](https://github.com/Vanilagy/mediabunny) (MPL-2.0) and needs a browser with WebCodecs. Without
+it, a clip can still be uploaded whole. Cutting a clip that is already uploaded reads it with `fetch`, so a
+media address on another domain has to allow that (CORS).
+
 The browser sends a clip straight to storage. The API then adds a job to the database, and the
 worker, which runs in Docker, checks the clip, encodes it again and publishes the result. Jobs stay
 in the database, so a restart does not lose them. If a worker dies, another run takes the job over

@@ -301,15 +301,46 @@ it('explains a failed clip and only offers a retry when it can help', async () =
   expect(screen.queryByRole('button', { name: 'Try again: long.mp4' })).not.toBeInTheDocument();
 });
 
-it('refuses a file that is too big before uploading it', async () => {
+/** The browser of the tests cannot open videos, so this says what a real one would. */
+async function openedClip(seconds: number | null) {
+  const dialog = await screen.findByRole('dialog', { name: 'Choose the part to upload' });
+  const video = dialog.querySelector('video')!;
+  if (seconds === null) fireEvent.error(video);
+  else {
+    Object.defineProperties(video, { duration: { value: seconds }, videoWidth: { value: 720 } });
+    fireEvent.loadedMetadata(video);
+  }
+  return within(dialog);
+}
+
+const sentUpload = () => fetchMock.mock.calls.some(([url, init]) => url === '/api/media' && init?.method === 'POST');
+
+it('opens a clip for cutting before anything is uploaded', async () => {
   openClips();
-  const file = new File(['x'], 'huge.mp4', { type: 'video/mp4' });
+  await userEvent.upload(await screen.findByLabelText(/Upload a clip/), new File(['x'], 'long.mp4', { type: 'video/mp4' }));
+  const dialog = await openedClip(90);
+  expect(dialog.getByText('60.00s', { selector: 'strong' })).toBeInTheDocument();
+  expect(dialog.getByRole('button', { name: 'Cut and upload' })).toBeDisabled();
+  await userEvent.click(dialog.getByRole('checkbox'));
+  expect(dialog.getByRole('button', { name: 'Cut and upload' })).toBeEnabled();
+
+  fireEvent.change(dialog.getByRole('slider', { name: 'End' }), { target: { value: '20' } });
+  fireEvent.change(dialog.getByRole('slider', { name: 'Start' }), { target: { value: '12.5' } });
+  expect(dialog.getByText('7.50s', { selector: 'strong' })).toBeInTheDocument();
+  await userEvent.click(dialog.getByRole('button', { name: 'Cancel' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  expect(sentUpload()).toBe(false);
+});
+
+it('uploads a clip whole when the browser cannot show it, but not when it is too big', async () => {
+  openClips();
+  const file = new File(['x'], 'huge.mov', { type: 'video/quicktime' });
   Object.defineProperty(file, 'size', { value: 201 * 1024 * 1024 });
   await userEvent.upload(await screen.findByLabelText(/Upload a clip/), file);
-  // jsdom does not count this file as chosen and would block the button, so submit the form itself.
-  fireEvent.submit(screen.getByRole('button', { name: 'Upload clip' }).closest('form')!);
-  expect(await screen.findByRole('alert')).toHaveTextContent('bigger than 200 MB');
-  expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'POST')).toBe(false);
+  const dialog = await openedClip(null);
+  await userEvent.click(dialog.getByRole('checkbox'));
+  expect(dialog.getByRole('alert')).toHaveTextContent('bigger than 200 MB');
+  expect(dialog.getByRole('button', { name: 'Upload' })).toBeDisabled();
 });
 
 it('asks before deleting a clip', async () => {
@@ -369,6 +400,39 @@ it('sets step times from the frame on screen and sends the whole effect', async 
     endMs: 500,
     settings: [{ name: 'Blur length', value: '40' }],
   });
+});
+
+it('uses a part of a clip that is already there, and chooses the new one once it is ready', async () => {
+  const first = clip({ clip: { ...detail.clip, previewUrl: '/p.mp4' } });
+  const second = { ...first, id: 'c2', fileName: 'part.mp4' };
+  let items = [first];
+  openEditor();
+  answer('GET', '/api/media', () => json({ items }));
+  answer('GET', '/c.mp4', () => json({}));
+  answer('POST', '/api/media', () => json({ upload: second, uploadUrl: '/put' }));
+  answer('POST', '/api/media/c2/complete', () => {
+    items = [second, first];
+    return json(second);
+  });
+  vi.stubGlobal(
+    'XMLHttpRequest',
+    class {
+      upload = {};
+      status = 200;
+      onload = () => undefined;
+      open() {}
+      abort() {}
+      send() {
+        this.onload();
+      }
+    },
+  );
+  await userEvent.click(await screen.findByRole('button', { name: 'Use a part of it' }));
+  const dialog = await openedClip(3);
+  // This clip is their own already, so there is nothing to confirm.
+  expect(dialog.queryByRole('checkbox')).not.toBeInTheDocument();
+  await userEvent.click(dialog.getByRole('button', { name: 'Upload' }));
+  await waitFor(() => expect(screen.getByLabelText('Clip')).toHaveValue('c2'));
 });
 
 it('keeps a new effect and says what is missing when it cannot be sent for review', async () => {
@@ -692,7 +756,7 @@ it('refuses a file that is not a video as soon as it is chosen', async () => {
     new File(['x'], 'cat.png', { type: 'image/png' }),
   );
   expect(await screen.findByRole('alert')).toHaveTextContent('cat.png is not a video');
-  expect(screen.getByRole('button', { name: 'Upload clip' })).toBeDisabled();
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 });
 
 it('puts an effect back on the list after removing it', async () => {

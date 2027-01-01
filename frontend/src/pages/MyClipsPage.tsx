@@ -6,7 +6,7 @@ import { ClipResult } from '../components/ClipResult';
 import { EffectPreview } from '../components/EffectPreview';
 import { LoadFailed } from '../components/LoadFailed';
 import { Panel } from '../components/Panel';
-import { UploadForm } from '../components/UploadForm';
+import { ClipPicker } from '../components/ClipPicker';
 import { loginPath } from '../lib/navigation';
 import { CLIPS_KEY, inProgress, problemText, STATUS_LABELS } from '../lib/uploads';
 import { useUser } from '../lib/user';
@@ -32,7 +32,7 @@ export function MyClipsPage() {
     <Panel path={[{ label: 'my clips' }]} note={clips.data && clips.data.length > 0 && `${clips.data.length} uploaded`}>
       <title>My clips | EditorAnalyzer</title>
       <h1>My clips</h1>
-      <UploadForm onUploaded={({ id }) => open(id)} />
+      <ClipPicker onUploaded={({ id }) => open(id)} />
 
       {clips.isPending && <p role="status">Loading your clips</p>}
       {clips.isError && !clips.data && <LoadFailed what="Your clips" onRetry={() => void clips.refetch()} />}

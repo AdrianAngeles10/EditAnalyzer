@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { checkClip, type ChosenClip } from './clip-rules';
+import { checkClip, TO_OPEN, type ChosenClip } from './clip-rules';
 
 const clip: ChosenClip = { name: 'edit.mp4', bytes: 1000, type: 'video/mp4', seconds: 12 };
 
@@ -15,6 +15,7 @@ it('says what is wrong and what to do about it', () => {
   expect(checkClip({ ...clip, name: 'cat.png', type: 'image/png' })).toMatch(/cat.png is not a video/);
 });
 
-it('takes any other set of rules', () => {
-  expect(checkClip(clip, [({ name }) => `no ${name}`])).toBe('no edit.mp4');
+it('opens clips that still have to be cut', () => {
+  expect(checkClip({ ...clip, seconds: 900, bytes: 1e9 }, TO_OPEN)).toBeNull();
+  expect(checkClip({ ...clip, name: 'cat.png', type: 'image/png' }, TO_OPEN)).toMatch(/not a video/);
 });

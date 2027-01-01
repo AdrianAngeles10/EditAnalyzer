@@ -10,7 +10,7 @@ import { Message } from '../components/Message';
 import { Panel } from '../components/Panel';
 import { Pager } from '../components/Pager';
 import { SearchForm } from '../components/SearchForm';
-import { UploadForm } from '../components/UploadForm';
+import { ClipPicker } from '../components/ClipPicker';
 import { DIFFICULTY_LABELS, TYPE_LABELS } from '../lib/labels';
 import { loginPath } from '../lib/navigation';
 import { readPage } from '../lib/page';
@@ -75,7 +75,7 @@ export function BrowsePage() {
             <li>Copy the keyframes</li>
           </ol>
         </div>
-        {user && <UploadForm onUploaded={({ id }) => change('clip', id)} />}
+        {user && <ClipPicker onUploaded={({ id }) => change('clip', id)} />}
         {user === null && (
           <Link className="button-link" to={loginPath('/')}>
             Log in to upload

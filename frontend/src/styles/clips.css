@@ -38,21 +38,21 @@
   justify-self: end;
 }
 
-.upload-panel .upload-form {
+.upload-panel .clip-picker {
   align-self: start;
   max-width: none;
 }
 
-.upload-panel > .panel-body:has(.upload-form) {
+.upload-panel > .panel-body:has(.clip-picker) {
   grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
   align-items: start;
 }
 
-.upload-panel > .panel-body:has(.upload-form) .how-it-works {
+.upload-panel > .panel-body:has(.clip-picker) .how-it-works {
   flex-direction: column;
 }
 
-.upload-form {
+.clip-picker {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 0.9rem;
@@ -76,7 +76,7 @@
     background-color 0.25s;
 }
 
-h1 + .upload-form {
+h1 + .clip-picker {
   margin-top: 1.25rem;
 }
 
@@ -124,6 +124,234 @@ h1 + .upload-form {
   margin: 0.15rem 0 0;
 }
 
+/* The window for choosing the part of a clip. It grows out of what was clicked. */
+
+html:has(.upload-dialog[open]) {
+  overflow: hidden;
+}
+
+.upload-dialog {
+  --away: translate(var(--from-x, 0), var(--from-y, 4rem)) scale(0.35);
+
+  width: min(46rem, calc(100vw - 2rem));
+  max-width: none;
+  max-height: calc(100dvh - 2rem);
+  padding: 0;
+  border: 1px solid #26262c;
+  border-radius: var(--corner-sheet);
+  background: var(--panel);
+  color: var(--ink);
+  opacity: 0;
+  transform: var(--away);
+  scrollbar-width: none;
+  transition:
+    transform 0.4s cubic-bezier(0.5, 0, 0.75, 0),
+    opacity 0.3s 0.1s,
+    overlay 0.4s allow-discrete,
+    display 0.4s allow-discrete;
+}
+
+.upload-dialog[open] {
+  opacity: 1;
+  transform: none;
+  transition:
+    transform 0.75s var(--land),
+    opacity 0.25s,
+    overlay 0.75s allow-discrete,
+    display 0.75s allow-discrete;
+}
+
+.upload-dialog::backdrop {
+  background: rgb(0 0 0 / 0);
+  backdrop-filter: blur(0);
+  transition:
+    background-color 0.4s,
+    backdrop-filter 0.4s,
+    overlay 0.4s allow-discrete,
+    display 0.4s allow-discrete;
+}
+
+.upload-dialog[open]::backdrop {
+  background: rgb(0 0 0 / 0.55);
+  backdrop-filter: blur(22px);
+  transition-duration: 0.7s;
+}
+
+@starting-style {
+  .upload-dialog[open] {
+    opacity: 0;
+    transform: var(--away);
+  }
+
+  .upload-dialog[open]::backdrop {
+    background: rgb(0 0 0 / 0);
+    backdrop-filter: blur(0);
+  }
+}
+
+.upload-box {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.1rem;
+  padding: clamp(1rem, 3vw, 1.75rem);
+}
+
+.upload-box video {
+  width: 100%;
+  height: min(52dvh, 30rem);
+  border-radius: var(--corner-media);
+  background: var(--well);
+  object-fit: contain;
+  cursor: pointer;
+}
+
+.upload-box video[hidden] {
+  display: none;
+}
+
+.upload-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.75rem;
+}
+
+.upload-actions .check-label {
+  margin-right: auto;
+}
+
+/* The handles hang on the outside of the part, so nothing that stays is covered. */
+.trim {
+  --handle: 16px;
+
+  position: relative;
+  height: 4rem;
+  margin-inline: var(--handle);
+  touch-action: none;
+}
+
+.trim canvas {
+  width: 100%;
+  height: 100%;
+  border-radius: 4px;
+  background: var(--field);
+}
+
+.trim-off,
+.trim-part,
+.trim-playhead {
+  position: absolute;
+  inset-block: 0;
+}
+
+.trim-off {
+  background: rgb(8 8 10 / 0.78);
+}
+
+.trim-part {
+  box-shadow:
+    0 -2px var(--accent),
+    0 2px var(--accent);
+  cursor: grab;
+}
+
+.trim-part:active {
+  cursor: grabbing;
+}
+
+.trim-playhead {
+  width: 2px;
+  margin-left: -1px;
+  background: #fff;
+  pointer-events: none;
+}
+
+.trim input {
+  position: absolute;
+  top: -2px;
+  width: calc(100% + var(--handle));
+  height: calc(100% + 4px);
+  margin: 0;
+  background: none;
+  appearance: none;
+  outline: none;
+  pointer-events: none;
+}
+
+.trim-start {
+  left: calc(-1 * var(--handle));
+}
+
+.trim-end {
+  left: 0;
+}
+
+.trim input::-webkit-slider-runnable-track {
+  height: 100%;
+}
+
+.trim input::-webkit-slider-thumb {
+  width: var(--handle);
+  height: 100%;
+  border: 0;
+  border-radius: 8px 0 0 8px;
+  background: linear-gradient(var(--on-light) 0 0) center / 2px 1.1rem no-repeat var(--accent);
+  appearance: none;
+  cursor: ew-resize;
+  pointer-events: auto;
+}
+
+.trim input::-moz-range-thumb {
+  width: var(--handle);
+  height: 100%;
+  border: 0;
+  border-radius: 8px 0 0 8px;
+  background: linear-gradient(var(--on-light) 0 0) center / 2px 1.1rem no-repeat var(--accent);
+  cursor: ew-resize;
+  pointer-events: auto;
+}
+
+.trim .trim-end::-webkit-slider-thumb {
+  border-radius: 0 8px 8px 0;
+}
+
+.trim .trim-end::-moz-range-thumb {
+  border-radius: 0 8px 8px 0;
+}
+
+.trim input:focus-visible::-webkit-slider-thumb {
+  background-color: #fff;
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.trim input:focus-visible::-moz-range-thumb {
+  background-color: #fff;
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.trim-times {
+  display: flex;
+  justify-content: space-between;
+  margin-inline: 16px;
+  color: var(--ink-soft);
+  font: 0.82rem/1.4 var(--mono);
+}
+
+.trim-times strong {
+  color: var(--ink);
+  font-weight: 400;
+}
+
+.clip-source {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+}
+
 /* Where a clip is on its way */
 
 .processing {
@@ -157,7 +385,7 @@ h1 + .upload-form {
 
 /* Lists of clips */
 
-.upload-form + p {
+.clip-picker + p {
   margin-top: 2.5rem;
   color: var(--ink-soft);
 }
@@ -397,7 +625,7 @@ h1 + .upload-form {
 
 @media (max-width: 56rem) {
   .upload-panel > .panel-body,
-  .upload-panel > .panel-body:has(.upload-form) {
+  .upload-panel > .panel-body:has(.clip-picker) {
     grid-template-columns: minmax(0, 1fr);
   }
 

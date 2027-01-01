@@ -17,7 +17,7 @@ const isVideo: ClipRule = ({ type, name }) =>
 
 const isSmallEnough: ClipRule = ({ bytes }) =>
   bytes > MAX_MB.CLIP * 1024 * 1024
-    ? `This file is bigger than ${MAX_MB.CLIP} MB. Export it with a lower bitrate or cut it shorter.`
+    ? `This is bigger than ${MAX_MB.CLIP} MB. Keep a shorter part.`
     : null;
 
 const isShortEnough: ClipRule = ({ seconds }) =>
@@ -26,8 +26,11 @@ const isShortEnough: ClipRule = ({ seconds }) =>
     ? `This clip is ${Math.round(seconds)} seconds long. Cut it down to ${MAX_SECONDS} seconds or less.`
     : null;
 
-/** A new check only has to be added here. */
+/** Everything that has to be right before a file is sent. A new check only has to be added here. */
 const RULES: ClipRule[] = [isVideo, isSmallEnough, isShortEnough];
+
+/** What has to be right before a file is opened. It may be too long or too big, because it can be cut. */
+export const TO_OPEN: ClipRule[] = [isVideo];
 
 export function checkClip(clip: ChosenClip, rules: ClipRule[] = RULES): string | null {
   for (const rule of rules) {
@@ -35,26 +38,4 @@ export function checkClip(clip: ChosenClip, rules: ClipRule[] = RULES): string |
     if (problem) return problem;
   }
   return null;
-}
-
-const PATIENCE_MS = 4000;
-
-/** Reads the length without uploading anything. */
-export function readSeconds(file: File): Promise<number | null> {
-  // Missing in browsers without a screen, such as the one the tests use.
-  if (typeof URL.createObjectURL !== 'function') return Promise.resolve(null);
-  return new Promise((resolve) => {
-    const video = document.createElement('video');
-    const address = URL.createObjectURL(file);
-    const done = (seconds: number | null) => {
-      clearTimeout(timer);
-      URL.revokeObjectURL(address);
-      resolve(seconds !== null && Number.isFinite(seconds) ? seconds : null);
-    };
-    const timer = setTimeout(() => done(null), PATIENCE_MS);
-    video.preload = 'metadata';
-    video.onloadedmetadata = () => done(video.duration);
-    video.onerror = () => done(null);
-    video.src = address;
-  });
 }
