@@ -1,10 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Navigate, useSearchParams } from 'react-router';
+import { Navigate, useNavigate } from 'react-router';
 import { ApiError, deleteUpload, fetchClips, retryUpload } from '../api/client';
 import type { Upload } from '../api/types';
-import { ClipResult } from '../components/ClipResult';
 import { EffectPreview } from '../components/EffectPreview';
+import { Link } from '../components/Links';
 import { LoadFailed } from '../components/LoadFailed';
+import { Pager, usePages } from '../components/Pager';
 import { Panel } from '../components/Panel';
 import { ClipPicker } from '../components/ClipPicker';
 import { loginPath } from '../lib/navigation';
@@ -12,11 +13,11 @@ import { CLIPS_KEY, inProgress, problemText, STATUS_LABELS } from '../lib/upload
 import { useUser } from '../lib/user';
 import { errorText } from '../lib/errors';
 
+const NO_CLIPS: Upload[] = [];
+
 export function MyClipsPage() {
   const user = useUser();
-  const [params, setParams] = useSearchParams();
-  const opened = params.get('clip');
-  const open = (id: string | null) => setParams(id ? { clip: id } : {}, { preventScrollReset: true });
+  const navigate = useNavigate();
   const clips = useQuery({
     queryKey: CLIPS_KEY,
     queryFn: ({ signal }) => fetchClips(signal),
@@ -25,6 +26,8 @@ export function MyClipsPage() {
     refetchInterval: (query) => (query.state.data?.some(inProgress) ? 2000 : false),
   });
 
+  const list = usePages(clips.data ?? NO_CLIPS, 10);
+
   const loggedOut = user === null || (clips.error instanceof ApiError && clips.error.status === 401);
   if (loggedOut) return <Navigate to={loginPath('/my-clips')} replace />;
 
@@ -32,35 +35,26 @@ export function MyClipsPage() {
     <Panel path={[{ label: 'my clips' }]} note={clips.data && clips.data.length > 0 && `${clips.data.length} uploaded`}>
       <title>My clips | EditorAnalyzer</title>
       <h1>My clips</h1>
-      <ClipPicker onUploaded={({ id }) => open(id)} />
+      <ClipPicker onUploaded={({ id }) => void navigate(`/my-clips/${id}`, { viewTransition: true })} />
 
       {clips.isPending && <p role="status">Loading your clips</p>}
       {clips.isError && !clips.data && <LoadFailed what="Your clips" onRetry={() => void clips.refetch()} />}
       {clips.data?.length === 0 && <p>No clips yet.</p>}
       {clips.data && clips.data.length > 0 && (
-        <ul className="clip-list">
-          {clips.data.map((clip) => (
-            <ClipRow
-              key={clip.id}
-              clip={clip}
-              opened={clip.id === opened}
-              onToggle={() => open(clip.id === opened ? null : clip.id)}
-            />
-          ))}
-        </ul>
+        <>
+          <ul className="clip-list">
+            {list.items.map((clip) => (
+              <ClipRow key={clip.id} clip={clip} />
+            ))}
+          </ul>
+          <Pager label="clips" page={list.page} totalPages={list.totalPages} onChange={list.setPage} />
+        </>
       )}
     </Panel>
   );
 }
 
-interface RowProps {
-  clip: Upload;
-  /** Whether what is in the clip is shown below it. */
-  opened: boolean;
-  onToggle: () => void;
-}
-
-function ClipRow({ clip, opened, onToggle }: RowProps) {
+function ClipRow({ clip }: { clip: Upload }) {
   const client = useQueryClient();
   const refresh = () => client.invalidateQueries({ queryKey: CLIPS_KEY });
   const retry = useMutation({ mutationFn: () => retryUpload(clip.id), onSettled: refresh });
@@ -71,20 +65,21 @@ function ClipRow({ clip, opened, onToggle }: RowProps) {
   return (
     <li>
       {clip.clip ? (
-        <a href={clip.clip.playbackUrl} aria-label={`Open ${clip.fileName}`}>
+        <Link to={`/my-clips/${clip.id}`} tabIndex={-1} aria-hidden>
           <EffectPreview className="clip-picture" src={clip.clip.previewUrl} poster={clip.clip.posterUrl} />
-        </a>
+        </Link>
       ) : (
         <div className="clip-picture" />
       )}
       <div>
-        <p className="clip-name">{clip.fileName}</p>
-        <p role="status">{STATUS_LABELS[clip.status]}</p>
-        {clip.clip && (
-          <button type="button" className="text-button" aria-expanded={opened} onClick={onToggle}>
-            {opened ? 'Close' : 'See what is in it'}
-          </button>
+        {clip.clip ? (
+          <Link className="clip-name" to={`/my-clips/${clip.id}`}>
+            {clip.fileName}
+          </Link>
+        ) : (
+          <p className="clip-name">{clip.fileName}</p>
         )}
+        <p role="status">{STATUS_LABELS[clip.status]}</p>
         {clip.problem && <p className="field-error">{problemText(clip.problem)}</p>}
         {error && (
           <p className="field-error" role="alert">
@@ -93,6 +88,11 @@ function ClipRow({ clip, opened, onToggle }: RowProps) {
         )}
       </div>
       <div className="clip-actions">
+        {clip.clip && (
+          <Link className="button-link" to={`/my-clips/${clip.id}`} aria-label={`See effects in ${clip.fileName}`}>
+            See effects
+          </Link>
+        )}
         {clip.problem === 'TEMPORARY' && (
           <button
             type="button"
@@ -115,7 +115,6 @@ function ClipRow({ clip, opened, onToggle }: RowProps) {
           Delete
         </button>
       </div>
-      {opened && clip.clip && <ClipResult id={clip.id} />}
     </li>
   );
 }

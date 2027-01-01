@@ -6,18 +6,23 @@ import { formatTime } from '../lib/frames';
 
 interface Props {
   steps: Step[];
+  /** The kind of every step, by its position. */
   types: FindingType[];
   active: number | null;
   selected: number | null;
   onChoose: (step: Step) => void;
 }
 
-/** A long clip can have hundreds of these, so they are not drawn again for every frame. */
+/** Not drawn again for every frame. */
 export const FindingList = memo(function FindingList({ steps, types, active, selected, onChoose }: Props) {
   return (
-    <ol className="steps findings">
-      {steps.map((step, index) => {
-        const type = types[index]!;
+    <ol
+      className="steps findings"
+      // Goes on counting from the page before, so the numbers are those on the timeline.
+      style={{ counterReset: `step ${(steps[0]?.position ?? 1) - 1}` }}
+    >
+      {steps.map((step) => {
+        const type = types[step.position - 1]!;
         const { search, effect } = FINDINGS[type];
         return (
           <li

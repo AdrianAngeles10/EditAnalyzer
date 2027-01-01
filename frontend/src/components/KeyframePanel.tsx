@@ -33,6 +33,7 @@ export function KeyframePanel({ clip, analysis, finding, onWholeClip, frame }: P
   const [copied, setCopied] = useState<{ keyframes: Keyframe[]; worked: boolean } | null>(null);
   const range = useMemo(() => copyRange(clip, analysis, finding), [clip, analysis, finding]);
   const validWidth = Number.isInteger(width) && width >= 16 && width <= MAX_WIDTH;
+  const [numbers, setNumbers] = useState(false);
   const [picked, setPicked] = useState(0);
   const count = useMemo(() => cardsIn(analysis.cards, range), [analysis.cards, range]);
   const which = Math.min(picked, Math.max(0, count - 1));
@@ -113,42 +114,49 @@ export function KeyframePanel({ clip, analysis, finding, onWholeClip, frame }: P
           Layer {width} × {Math.round(width * cardShape(analysis.cards, range, which))}, 3D switch on
         </p>
       )}
-      {rows.length < keyframes.length && (
-        <p className="meta">
-          Frames {rows[0]?.frame} to {rows.at(-1)?.frame} of {keyframes.length}
-        </p>
+      <button type="button" className="text-button" aria-expanded={numbers} onClick={() => setNumbers(!numbers)}>
+        {numbers ? 'Hide the numbers' : 'Show the numbers'}
+      </button>
+      {numbers && (
+        <>
+          {rows.length < keyframes.length && (
+            <p className="meta">
+              Frames {rows[0]?.frame} to {rows.at(-1)?.frame} of {keyframes.length}
+            </p>
+          )}
+          <div className="keyframe-table" tabIndex={0} role="group" aria-label="Keyframe numbers">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Frame</th>
+                  <th scope="col">Right</th>
+                  <th scope="col">Down</th>
+                  <th scope="col">Scale</th>
+                  {count > 0 && <th scope="col">X turn</th>}
+                  {count > 0 && <th scope="col">Y turn</th>}
+                  <th scope="col">{count > 0 ? 'Z turn' : 'Rotation'}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((keyframe) => (
+                  <tr key={keyframe.frame} aria-current={keyframe.frame === frame ? 'step' : undefined}>
+                    <th scope="row">
+                      {keyframe.frame}
+                      {!keyframe.measured && <span title="Hidden in the clip, so this is a guess"> (guess)</span>}
+                    </th>
+                    <td>{fixed(keyframe.x, 0)} px</td>
+                    <td>{fixed(keyframe.y, 0)} px</td>
+                    <td>{fixed(keyframe.scale, 1)}%</td>
+                    {keyframe.turn && <td>{fixed(keyframe.turn.x, 1)}°</td>}
+                    {keyframe.turn && <td>{fixed(keyframe.turn.y, 1)}°</td>}
+                    <td>{fixed(keyframe.rotation, 1)}°</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
       )}
-      <div className="keyframe-table" tabIndex={0} role="group" aria-label="Keyframe numbers">
-        <table>
-          <thead>
-            <tr>
-              <th scope="col">Frame</th>
-              <th scope="col">Right</th>
-              <th scope="col">Down</th>
-              <th scope="col">Scale</th>
-              {count > 0 && <th scope="col">X turn</th>}
-              {count > 0 && <th scope="col">Y turn</th>}
-              <th scope="col">{count > 0 ? 'Z turn' : 'Rotation'}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((keyframe) => (
-              <tr key={keyframe.frame} aria-current={keyframe.frame === frame ? 'step' : undefined}>
-                <th scope="row">
-                  {keyframe.frame}
-                  {!keyframe.measured && <span title="Hidden in the clip, so this is a guess"> (guess)</span>}
-                </th>
-                <td>{fixed(keyframe.x, 0)} px</td>
-                <td>{fixed(keyframe.y, 0)} px</td>
-                <td>{fixed(keyframe.scale, 1)}%</td>
-                {keyframe.turn && <td>{fixed(keyframe.turn.x, 1)}°</td>}
-                {keyframe.turn && <td>{fixed(keyframe.turn.y, 1)}°</td>}
-                <td>{fixed(keyframe.rotation, 1)}°</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
     </section>
   );
 }

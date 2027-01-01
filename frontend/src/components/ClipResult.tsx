@@ -2,19 +2,24 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { analyzeClip, fetchAnalysis, fetchUpload } from '../api/client';
 import type { Clip, ClipAnalysis, FindingType, Step, Upload } from '../api/types';
-import { FINDING_ORDER, FINDINGS, toSteps } from '../lib/findings';
+import { toSteps } from '../lib/findings';
 import { CLIPS_KEY, inProgress } from '../lib/uploads';
 import { BoxVersion } from './BoxVersion';
 import { EffectPlayer, type PlayerControls } from './EffectPlayer';
 import { FindingList } from './FindingList';
 import { KeyframePanel } from './KeyframePanel';
+import { Pager, usePages } from './Pager';
 import { Panel } from './Panel';
 import { ProcessingSteps } from './ProcessingSteps';
+import { TypeFilter } from './TypeFilter';
 
 interface Props {
   id: string;
+  /** Given where it is only a part of the page. */
   onClose?: () => void;
 }
+
+const ON_A_PAGE = 8;
 
 /** Shows what is in one of the person's own clips, with its movement drawn in boxes. */
 export function ClipResult({ id, onClose }: Props) {
@@ -39,13 +44,15 @@ export function ClipResult({ id, onClose }: Props) {
     },
   });
 
+  const name = upload.data?.fileName ?? 'Your clip';
+
   return (
     <Panel
       className="clip-result"
       path={[{ label: 'my clips', to: '/my-clips' }, { label: upload.data?.fileName ?? 'clip' }]}
     >
       <header>
-        <h2>{upload.data?.fileName ?? 'Your clip'}</h2>
+        {onClose ? <h2>{name}</h2> : <h1>{name}</h1>}
         {onClose && (
           <button type="button" onClick={onClose}>
             Close
@@ -78,12 +85,22 @@ function Result({ upload, clip, analysis }: { upload: Upload; clip: Clip; analys
 
   const shown = useMemo(() => (only ? findings.filter(({ type }) => type === only) : findings), [findings, only]);
   const steps = useMemo(() => toSteps(shown), [shown]);
+  const list = usePages(steps, ON_A_PAGE);
+  const { setPage } = list;
   const tags = useMemo(() => shown.map(({ type }) => type), [shown]);
   const boxes = useCallback(
     (at: number) => <BoxVersion clip={clip} analysis={analysis} frame={at} />,
     [clip, analysis],
   );
 
+  // From the timeline, so the list has to turn to it too.
+  const select = useCallback(
+    (position: number) => {
+      setSelected(position);
+      setPage(Math.ceil(position / ON_A_PAGE));
+    },
+    [setPage],
+  );
   const open = useCallback((step: Step) => {
     setSelected(step.position);
     player.current?.show(step.startMs);
@@ -91,53 +108,35 @@ function Result({ upload, clip, analysis }: { upload: Upload; clip: Clip; analys
   const choose = (type: FindingType | null) => {
     setOnly(type);
     setSelected(null);
+    setPage(1);
   };
 
   return (
     <>
       <EffectPlayer
+        autoPlay
         title={upload.fileName}
         clip={clip}
         steps={steps}
         tags={tags}
         selected={selected}
-        onSelect={setSelected}
+        onSelect={select}
         onActiveStepChange={setActive}
         onFrameChange={setFrame}
         controls={player}
         beside={boxes}
       />
 
-      {findings.length > 0 && (
-        <div className="type-filter" role="group" aria-label="Show">
-          <button type="button" aria-pressed={only === null} onClick={() => choose(null)}>
-            Everything <span className="count">({findings.length})</span>
-          </button>
-          {FINDING_ORDER.map((type) => {
-            const count = findings.filter((item) => item.type === type).length;
-            return (
-              count > 0 && (
-                <button
-                  key={type}
-                  type="button"
-                  data-finding={type}
-                  aria-pressed={only === type}
-                  onClick={() => choose(type)}
-                >
-                  {FINDINGS[type].plural} <span className="count">({count})</span>
-                </button>
-              )
-            );
-          })}
-        </div>
-      )}
-
       <div className="result-details">
         <section aria-label="Effects">
           {findings.length === 0 ? (
             <p>Nothing recognized.</p>
           ) : (
-            <FindingList steps={steps} types={tags} active={active} selected={selected} onChoose={open} />
+            <>
+              <TypeFilter findings={findings} only={only} onChoose={choose} />
+              <FindingList steps={list.items} types={tags} active={active} selected={selected} onChoose={open} />
+              <Pager label="effects" page={list.page} totalPages={list.totalPages} onChange={setPage} />
+            </>
           )}
         </section>
         <KeyframePanel

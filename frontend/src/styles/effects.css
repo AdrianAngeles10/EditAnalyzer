@@ -462,3 +462,33 @@ figcaption {
     grid-template-rows: none;
   }
 }
+
+/* One button that says what is shown. The others come out of it. */
+.finding-filter {
+  margin-bottom: 1rem;
+}
+
+.type-filter .finding-choice {
+  border-color: var(--edge);
+  color: var(--ink);
+}
+
+.finding-choice::after {
+  content: '';
+  width: 0.4rem;
+  height: 0.4rem;
+  margin: -0.2rem 0 0 0.15rem;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  rotate: 45deg;
+  transition: rotate 0.3s;
+}
+
+.finding-choice[aria-expanded='true']::after {
+  margin-top: 0.2rem;
+  rotate: 225deg;
+}
+
+.finding-filter > :not(.finding-choice) {
+  animation: rise 0.35s var(--land) both;
+}

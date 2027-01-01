@@ -1,5 +1,5 @@
 import { QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -124,12 +124,34 @@ it('lists effects and labels placeholders', async () => {
   expect(within(link).getByText('Placeholder')).toBeInTheDocument();
 });
 
-it('puts filters in the address and in the request, and returns to page 1', async () => {
-  const router = open('/?page=3');
+it('puts filters in the address and in the request', async () => {
+  const router = open('/');
   await userEvent.selectOptions(await screen.findByLabelText('Difficulty'), 'ADVANCED');
   await userEvent.click(screen.getByRole('button', { name: 'Color' }));
   expect(router.state.location.search).toBe('?difficulty=ADVANCED&type=COLOR');
   expect(fetchMock.mock.calls.at(-1)![0]).toBe('/api/effects?difficulty=ADVANCED&type=COLOR&page=1');
+});
+
+it('adds more effects below the ones that are there', async () => {
+  const part = (page: number, count: number) => ({
+    ...list,
+    items: Array.from({ length: count }, (_, i) => ({ ...list.items[0]!, slug: `e-${page}-${i}`, title: `Effect ${page}.${i}` })),
+    page,
+    totalItems: 50,
+    totalPages: 2,
+  });
+  answer('GET', '/api/effects?page=1', () => json(part(1, 45)));
+  answer('GET', '/api/effects?page=2', () => json(part(2, 5)));
+  const scroll = vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
+  const router = open('/');
+  expect(await screen.findByText('45 of 50')).toBeInTheDocument();
+  scroll.mockClear();
+  await userEvent.click(screen.getByRole('button', { name: 'Show more' }));
+  expect(await screen.findByRole('link', { name: /Effect 2\.4/ })).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: /Effect 1\.0/ })).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Show more' })).not.toBeInTheDocument();
+  expect(scroll).not.toHaveBeenCalled();
+  expect(router.state.location.search).toBe('');
 });
 
 it('offers a way out when no effect matches', async () => {
@@ -142,7 +164,7 @@ it('offers a way out when no effect matches', async () => {
 });
 
 it('searches by description, keeps the filters, and can be cleared', async () => {
-  const router = open('/?type=COLOR&page=2');
+  const router = open('/?type=COLOR');
   await userEvent.type(await screen.findByLabelText('Describe what you see'), '  turns into blocks {Enter}');
   expect(await screen.findByText(/1 effect for “turns into blocks”/)).toBeInTheDocument();
   expect(fetchMock.mock.calls.at(-1)![0]).toBe('/api/effects?q=turns+into+blocks&type=COLOR&page=1');
@@ -656,11 +678,45 @@ it('shows what was found in a clip, jumps to it and filters by kind', async () =
     'translate(100 -50) rotate(0) scale(1.2)',
   );
   expect(screen.getByRole('heading', { name: 'Shake, frames 29 to 45' })).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Show the numbers' }));
   expect(screen.getByRole('row', { name: /^30 108 px -54 px 120% 0°/ })).toHaveAttribute('aria-current', 'step');
 
+  // The kinds only come out when asked for.
+  expect(screen.queryByRole('button', { name: 'One-framers (1)' })).not.toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: /^Everything/ }));
   await userEvent.click(screen.getByRole('button', { name: 'One-framers (1)' }));
+  expect(screen.queryByRole('button', { name: /^Everything/ })).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Shake at 1.00s' })).not.toBeInTheDocument();
   expect(screen.getByRole('button', { name: /^Step 1: One-framer/ })).toHaveAttribute('data-finding', 'ONE_FRAMER');
+});
+
+it('shows what was found in pages, and turns to what is chosen on the timeline', async () => {
+  const findings = Array.from({ length: 20 }, (_, i) => ({ type: 'CUT', startMs: i * 100, endMs: i * 100 + 50 }));
+  answer('GET', '/api/media/c1/analysis', () => json({ findings, track: [], cards: [], looks: [] }));
+  openClip({ analysis: 'DONE' });
+  const pages = within(await screen.findByRole('navigation', { name: 'Pages of effects' }));
+  expect(pages.getByText('1 of 3')).toBeInTheDocument();
+  await userEvent.click(pages.getByRole('button', { name: 'Next' }));
+  expect(screen.getByRole('button', { name: 'Cut at 0.80s' })).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Cut at 0.00s' })).not.toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: /^Step 20:/ }));
+  expect(pages.getByText('3 of 3')).toBeInTheDocument();
+});
+
+it('plays an effect by itself, but not for people who want less movement', async () => {
+  const play = vi.mocked(HTMLMediaElement.prototype.play);
+  const load = async () => {
+    play.mockClear();
+    open('/effects/test-blocks');
+    const player = await screen.findByRole('region', { name: /player$/ });
+    fireEvent.loadedMetadata(player.querySelector('video')!);
+  };
+  await load();
+  expect(play).toHaveBeenCalledOnce();
+  cleanup();
+  vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+  await load();
+  expect(play).not.toHaveBeenCalled();
 });
 
 it('offers to look for effects in a clip from before', async () => {
@@ -730,6 +786,7 @@ it('shows two cards as two boxes, each with its own turn', async () => {
   openClip({ analysis: 'DONE' });
   const boxes = await screen.findByRole('img', { name: 'The same clip with plain boxes' });
   expect(boxes.querySelectorAll('[data-scene="cards"] > g')).toHaveLength(2);
+  await userEvent.click(screen.getByRole('button', { name: 'Show the numbers' }));
   expect(screen.getByRole('row', { name: /^0 -216 px 0 px 20% 0° 30° 5°/ })).toBeInTheDocument();
   await userEvent.click(screen.getByRole('button', { name: 'Picture 2' }));
   expect(screen.getByRole('row', { name: /^0 216 px 0 px 20% 0° -40° 5°/ })).toBeInTheDocument();
@@ -741,6 +798,7 @@ it('gives a long clip a wider timeline and only draws a part of its keyframes', 
     json({ findings: [], track: Array(1800).fill([0, 0, 1, 0, 1]), cards: [], looks: [] }),
   );
   openClip({ analysis: 'DONE', clip: { ...detail.clip, durationMs: 60_000, previewUrl: '/p.mp4' } });
+  await userEvent.click(await screen.findByRole('button', { name: 'Show the numbers' }));
   expect(await screen.findByText('Frames 0 to 179 of 1800')).toBeInTheDocument();
   const scrubber = screen.getByLabelText('Position in the clip');
   expect(scrubber.parentElement).toHaveStyle({ width: '400%' });

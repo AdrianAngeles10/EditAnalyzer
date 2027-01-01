@@ -13,6 +13,7 @@ import { EffectPreviewPage } from './pages/EffectPreviewPage';
 import { AdminPage } from './pages/AdminPage';
 import { AdminReviewPage } from './pages/AdminReviewPage';
 import { AskPage } from './pages/AskPage';
+import { MyClipPage } from './pages/MyClipPage';
 import { MyClipsPage } from './pages/MyClipsPage';
 import { MyEffectsPage } from './pages/MyEffectsPage';
 import { MyListPage } from './pages/MyListPage';
@@ -36,6 +37,7 @@ export const routes: RouteObject[] = [
       { path: '/my-effects/:id', element: <EffectFormPage key="edit" /> },
       { path: '/my-effects/:id/preview', element: <EffectPreviewPage /> },
       { path: '/my-clips', element: <MyClipsPage /> },
+      { path: '/my-clips/:id', element: <MyClipPage /> },
       { path: '/my-list', element: <MyListPage /> },
       // The keys keep a half-filled form or an error from carrying over to the other page.
       { path: '/login', element: <AccountPage key="login" mode="login" /> },

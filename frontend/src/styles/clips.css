@@ -448,17 +448,18 @@ html:has(.upload-dialog[open]) {
   gap: 1.25rem;
 }
 
-.clip-list .clip-result {
-  grid-column: 1 / -1;
-  padding: 0;
-}
-
 .clip-result header {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
+}
+
+/* Small enough to leave the clip and its buttons on the first screen. */
+.clip-result h1 {
+  font-size: 2.2rem;
+  overflow-wrap: anywhere;
 }
 
 .clip-result > .panel-body > button {
@@ -480,7 +481,7 @@ html:has(.upload-dialog[open]) {
 .screens > * {
   flex: 1 1 0;
   min-width: 0;
-  height: min(60vh, 40rem, calc(50vw / var(--shape)));
+  height: min(54vh, 40rem, calc(50vw / var(--shape)));
 }
 
 .clip-result .screens video {
@@ -542,7 +543,7 @@ html:has(.upload-dialog[open]) {
 }
 
 .findings .effect-name {
-  display: block;
+  margin-left: 0.75rem;
   color: var(--ink-soft);
 }
 
@@ -551,17 +552,20 @@ html:has(.upload-dialog[open]) {
   text-align: right;
 }
 
-/* Fades out at the edges where there is more. */
-.findings,
+/* As high as a full page of it, so that the buttons below stay where they are. */
+.findings {
+  align-content: start;
+  min-height: calc(8 * 2.75rem);
+}
+
+.findings:not(:has(+ .pages)) {
+  min-height: 0;
+}
+
+/* Fades out where there is more. */
 .keyframe-table {
   scrollbar-width: none;
   mask-image: linear-gradient(#000 calc(100% - 3rem), transparent);
-}
-
-.findings {
-  max-height: 38rem;
-  padding-bottom: 2rem;
-  overflow-y: auto;
 }
 
 .findings h3 .text-button {
