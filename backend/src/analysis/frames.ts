@@ -13,11 +13,20 @@ export interface Frames {
   colors: Uint8Array[];
   /** Larger pictures for finding the exact edges of what is not black. */
   outlines: Outlines;
+  /** The same frames in color, three bytes for each dot, for keys, borders and split colors. */
+  pictures: Pictures;
+}
+
+export interface Pictures {
+  width: number;
+  height: number;
+  images: Uint8Array[];
 }
 
 const SHORT_SIDE = 144;
 const COLOR_SIDE = 12;
 const OUTLINE_SIDE = 240;
+const PICTURE_SIDE = OUTLINE_SIDE / 2;
 /** A minute at 60 frames a second in 16:9 needs 370 MB for the largest of the three. */
 const MAX_BYTES = 450 * 1024 ** 2;
 
@@ -40,6 +49,7 @@ export async function readFrames(
   const height = round4(clip.height * shrink);
   const even = (value: number) => Math.round((value * OUTLINE_SIDE) / Math.min(clip.width, clip.height) / 2) * 2;
   const outlines = { width: even(clip.width), height: even(clip.height) };
+  const pictures = { width: Math.round((outlines.width * PICTURE_SIDE) / OUTLINE_SIDE), height: Math.round((outlines.height * PICTURE_SIDE) / OUTLINE_SIDE) };
 
   // One after the other, and each file goes as soon as it is read. For a long clip they are large.
   const read = async (filter: string, size: number) => {
@@ -61,5 +71,17 @@ export async function readFrames(
       '[r][g]blend=all_mode=lighten[rg];[rg][b]blend=all_mode=lighten,format=gray',
     outlines.width * outlines.height,
   );
-  return { width, height, fps: clip.fps, images, colors, outlines: { ...outlines, images: edges } };
+  const inColor = await read(
+    `scale=${pictures.width}:${pictures.height}:flags=area,format=rgb24`,
+    pictures.width * pictures.height * 3,
+  );
+  return {
+    width,
+    height,
+    fps: clip.fps,
+    images,
+    colors,
+    outlines: { ...outlines, images: edges },
+    pictures: { ...pictures, images: inColor },
+  };
 }

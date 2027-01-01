@@ -292,6 +292,11 @@ h1 + .upload-form {
   top: 0.55rem;
 }
 
+.findings .effect-name {
+  display: block;
+  color: var(--ink-soft);
+}
+
 .findings li > a {
   color: var(--ink-soft);
   text-align: right;

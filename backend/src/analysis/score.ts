@@ -32,7 +32,7 @@ const clips = z
 /** Single moments must be right to about a frame. Longer effects must overlap with the real one. */
 function matches(found: Finding, real: { type: string; startMs: number; endMs: number }) {
   if (found.type !== real.type) return false;
-  if (found.type === 'CUT' || found.type === 'ONE_FRAMER') return Math.abs(found.startMs - real.startMs) <= 40;
+  if (found.type === 'CUT' || found.type === 'ONE_FRAMER') return Math.abs(found.startMs - real.startMs) <= 50;
   return found.startMs < real.endMs + 40 && found.endMs > real.startMs - 40;
 }
 

@@ -18,7 +18,7 @@ export const FindingList = memo(function FindingList({ steps, types, active, sel
     <ol className="steps findings">
       {steps.map((step, index) => {
         const type = types[index]!;
-        const { search } = FINDINGS[type];
+        const { search, effect } = FINDINGS[type];
         return (
           <li
             key={`${type} ${step.startMs}`}
@@ -35,6 +35,7 @@ export const FindingList = memo(function FindingList({ steps, types, active, sel
               >
                 {step.title}
               </button>
+              {effect && <span className="effect-name meta">{effect}</span>}
             </h3>
             <span className="meta">{formatTime(step.startMs)}</span>
             {search && (

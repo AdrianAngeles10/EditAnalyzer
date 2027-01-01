@@ -1,4 +1,5 @@
 import type { Frames } from './frames.ts';
+import { remember } from './remember.ts';
 
 /** How the whole picture moved from one frame to the next. */
 export interface Motion {
@@ -18,6 +19,8 @@ export interface Comparison {
   alike: number;
   /** How much the colors changed, whatever the brightness. */
   colorChange: number;
+  /** How much more the edges moved than a plain zoom explains, as a part of the width. */
+  bend: number;
 }
 
 interface Small {
@@ -58,7 +61,7 @@ function shrink(pixels: Uint8Array, width: number, height: number): Small {
 }
 
 /** Keeps only fine details, so that a similar background does not make two pictures look alike. */
-function details(pixels: Uint8Array, width: number, height: number): Float32Array {
+export function details(pixels: Uint8Array | Float32Array, width: number, height: number): Float32Array {
   const radius = 6;
   const sums = new Float64Array((width + 1) * (height + 1));
   for (let y = 0; y < height; y++) {
@@ -239,6 +242,49 @@ function largestGroup(matches: Match[], start: Match[]): Match[] {
   return best;
 }
 
+/**
+ * Lenses and warps move a place by the cube of its distance to the middle. Looks for that on top of
+ * the shift, turn and resize, and only believes it when it explains much of what those leave over.
+ */
+function bendOf(matches: Match[], width: number): number {
+  const half = width / 2;
+  const cube = ({ fromX, fromY }: Match) => (fromX ** 2 + fromY ** 2) / half ** 2;
+  const errorOf = (match: Match, [p, q, x, y]: Fit, bend: number) =>
+    Math.hypot(
+      match.toX - p * match.fromX + q * match.fromY - x - bend * cube(match) * match.fromX,
+      match.toY - q * match.fromX - p * match.fromY - y - bend * cube(match) * match.fromY,
+    );
+  const squares = (members: Match[], fit: Fit, bend: number) =>
+    members.reduce((sum, match) => sum + errorOf(match, fit, bend) ** 2, 0);
+
+  let members = matches;
+  let bend = 0;
+  for (let round = 0; round < 5; round++) {
+    if (members.length < Math.max(24, matches.length * 0.4)) return 0;
+    // First what is left without a bend, then how much of that follows the cube.
+    const plain = fitAll(members);
+    const cubes = fitAll(members.map((match) => ({ ...match, toX: cube(match) * match.fromX, toY: cube(match) * match.fromY })));
+    let shared = 0;
+    let own = 0;
+    for (const match of members) {
+      const at = ({ fromX, fromY }: Match, [p, q, x, y]: Fit) => [p * fromX - q * fromY + x, q * fromX + p * fromY + y] as const;
+      const [px, py] = at(match, plain);
+      const [cx, cy] = at(match, cubes);
+      const [ux, uy] = [cube(match) * match.fromX - cx, cube(match) * match.fromY - cy];
+      shared += ux * (match.toX - px) + uy * (match.toY - py);
+      own += ux * ux + uy * uy;
+    }
+    bend = own ? shared / own : 0;
+    const fit = plain.map((value, i) => value - bend * cubes[i]!) as unknown as Fit;
+    const better = 1 - squares(members, fit, bend) / (squares(members, plain, 0) || 1);
+    const errors = members.map((match) => errorOf(match, fit, bend));
+    const limit = Math.max(1, errors.toSorted((a, b) => a - b)[Math.floor(errors.length * 0.8)]!);
+    if (round === 4 || errors.every((error) => error <= limit)) return better > 0.35 ? bend / 2 : 0;
+    members = members.filter((_, i) => errors[i]! <= limit);
+  }
+  return 0;
+}
+
 /** In how many of nine equal parts of the picture there are blocks. */
 function partsCovered(matches: Match[], width: number, height: number) {
   const part = (value: number, size: number) => Math.min(2, Math.floor((value / size + 0.5) * 3));
@@ -324,35 +370,26 @@ function colorDifference(a: Uint8Array, b: Uint8Array): number {
 
 const REMEMBERED = 32;
 
-/** Keeps the latest results only. For every frame of a long clip they would not fit in memory. */
-function remember<T>(make: (i: number) => T): (i: number) => T {
-  const known = new Map<number, T>();
-  return (i) => {
-    const value = known.get(i) ?? make(i);
-    known.delete(i);
-    known.set(i, value);
-    if (known.size > REMEMBERED) known.delete(known.keys().next().value!);
-    return value;
-  };
-}
-
 export function createComparer({ width, height, images, colors }: Frames) {
-  const smallOf = remember((i) => shrink(images[i]!, width, height));
-  const fineOf = remember((i) => details(images[i]!, width, height));
+  const smallOf = remember((i) => shrink(images[i]!, width, height), REMEMBERED);
+  const fineOf = remember((i) => details(images[i]!, width, height), REMEMBERED);
   const fullOf = (i: number): Small => ({ width, height, pixels: images[i]! });
 
   return (from: number, to: number): Comparison => {
     const colorChange = colorDifference(colors[from]!, colors[to]!);
-    const found = agree(matchBlocks(fullOf(from), fullOf(to), smallOf(from), smallOf(to)), width, height);
+    const matches = matchBlocks(fullOf(from), fullOf(to), smallOf(from), smallOf(to));
+    const found = agree(matches, width, height);
+    const bend = to - from === 1 ? bendOf(matches, width) : 0;
     const still = likeness(fineOf(from), fineOf(to), width, height, [1, 0, 0, 0]);
-    if (!found) return { motion: null, alike: still, colorChange };
+    if (!found) return { motion: null, alike: still, colorChange, bend };
     const [p, q, x, y] = found.fit;
     const moved = likeness(fineOf(from), fineOf(to), width, height, found.fit);
-    if (found.share < 0.3) return { motion: null, alike: Math.max(still, moved), colorChange };
+    if (found.share < 0.3) return { motion: null, alike: Math.max(still, moved), colorChange, bend };
     return {
       motion: { x: x / width, y: y / width, scale: Math.hypot(p, q), angle: Math.atan2(q, p) },
       alike: Math.max(still, moved),
       colorChange,
+      bend,
     };
   };
 }

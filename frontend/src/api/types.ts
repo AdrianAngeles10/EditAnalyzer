@@ -54,7 +54,34 @@ export type UploadProblem =
   /** Something on our side went wrong. The only problem where trying again can help. */
   | 'TEMPORARY';
 
-export type FindingType = 'CUT' | 'ONE_FRAMER' | 'FLASH' | 'SHAKE' | 'ZOOM' | 'SLIDE' | 'SPIN' | 'TURN' | 'PAIR' | 'BLACK';
+export type FindingType =
+  | 'CUT'
+  | 'ONE_FRAMER'
+  | 'FLASH'
+  | 'BLACK'
+  // How the picture moves.
+  | 'SHAKE'
+  | 'ZOOM'
+  | 'SLIDE'
+  | 'SPIN'
+  | 'TURN'
+  | 'PAIR'
+  // How it looks.
+  | 'BLUR'
+  | 'DIRECTIONAL_BLUR'
+  | 'RADIAL_BLUR'
+  | 'SPIN_BLUR'
+  | 'WARP'
+  | 'LUMA_KEY'
+  | 'COLOR_KEY'
+  | 'DISSOLVE'
+  | 'DISPLACE'
+  | 'RECOLOR'
+  | 'BLACK_WHITE'
+  | 'INVERT'
+  | 'RGB_SPLIT'
+  | 'MOSAIC'
+  | 'BORDER';
 
 /** Something that was recognized in a clip. */
 export interface Finding {

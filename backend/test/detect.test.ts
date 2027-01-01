@@ -47,7 +47,9 @@ const three = picture(33);
 
 const times = <T>(count: number, make: (i: number) => T) => Array.from({ length: count }, (_, i) => make(i));
 
-function look(images: Uint8Array[]) {
+const inColor = (image: Uint8Array) => Uint8Array.from({ length: image.length * 3 }, (_, i) => image[Math.floor(i / 3)]!);
+
+function look(images: Uint8Array[], colored = images.map(inColor)) {
   const frames: Frames = {
     width: WIDTH,
     height: HEIGHT,
@@ -55,6 +57,7 @@ function look(images: Uint8Array[]) {
     images,
     colors: images.map(() => new Uint8Array(432)),
     outlines: { width: WIDTH, height: HEIGHT, images },
+    pictures: { width: WIDTH, height: HEIGHT, images: colored },
   };
   return analyze(frames);
 }
@@ -124,6 +127,108 @@ describe('findings', () => {
   it('copes with clips of no or one frame', () => {
     expect(find([])).toEqual([]);
     expect(find([one()])).toEqual([]);
+  });
+});
+
+/** Averages the picture over the places that a blur mixes together. */
+const mixed = (image: Uint8Array, places: (x: number, y: number) => (readonly [number, number])[]) =>
+  image.map((_, i) => {
+    const values = places(i % WIDTH, Math.floor(i / WIDTH)).map(([x, y]) => {
+      const inside = (value: number, size: number) => Math.min(size - 1, Math.max(0, Math.round(value)));
+      return image[inside(y, HEIGHT) * WIDTH + inside(x, WIDTH)]!;
+    });
+    return values.reduce((sum, value) => sum + value, 0) / values.length;
+  });
+
+describe('how the picture looks', () => {
+  /** More contrast than the other tests need, as in a real picture. */
+  const strong = (image: Uint8Array) => image.map((value) => Math.min(255, Math.max(0, (value - 120) * 2.5 + 128)));
+  const first = strong(one());
+  const second = strong(two());
+  const during = (change: (image: Uint8Array, part: number) => Uint8Array) =>
+    times(36, (i) => (i >= 12 && i < 24 ? change(first, (i - 12) / 11) : first));
+  const line = times(15, (k) => k - 7);
+
+  it.each([
+    ['BLUR', (x: number, y: number) => line.flatMap((a) => line.filter((b) => a * a + b * b < 40).map((b) => [x + a, y + b] as const))],
+    ['DIRECTIONAL_BLUR', (x: number, y: number) => line.map((k) => [x + k * 1.5, y] as const)],
+    ['RADIAL_BLUR', (x: number, y: number) =>
+      line.map((k) => [x + (x - WIDTH / 2) * k * 0.014, y + (y - HEIGHT / 2) * k * 0.014] as const)],
+    ['SPIN_BLUR', (x: number, y: number) =>
+      line.map((k) => [x - (y - HEIGHT / 2) * k * 0.014, y + (x - WIDTH / 2) * k * 0.014] as const)],
+  ])('finds a %s', (type, places) => {
+    const blurred = mixed(first, places);
+    expect(types(during(() => blurred))).toEqual([type]);
+  });
+
+  it('finds a luma key that eats up the picture from dark to bright', () => {
+    const lit = first.map(
+      (value, i) => value * 0.5 + 60 + 60 * Math.sin((i % WIDTH) / 13) * Math.cos(Math.floor(i / WIDTH) / 17),
+    );
+    const images = [
+      ...times(14, () => lit),
+      ...times(10, (i) => lit.map((value) => (value > 40 + i * 15 ? value : 0))),
+      ...times(14, () => second),
+    ];
+    expect(types(images)).toContain('LUMA_KEY');
+  });
+
+  it('finds a dissolve, and counts it as one cut', () => {
+    const images = [
+      ...times(14, () => first),
+      ...times(12, (i) => first.map((value, k) => value + ((second[k]! - value) * (i + 1)) / 13)),
+      ...times(14, () => second),
+    ];
+    expect(types(images).sort()).toEqual(['CUT', 'DISSOLVE']);
+  });
+
+  it('finds an inverted picture without taking it for a cut', () => {
+    expect(types(during((image) => image.map((value) => 255 - value)))).toEqual(['INVERT']);
+  });
+
+  it('finds a mosaic', () => {
+    const size = 9;
+    const blocks = mixed(first, (x, y) => {
+      const [left, top] = [Math.floor(x / size) * size, Math.floor(y / size) * size];
+      return times(size * size, (k) => [left + (k % size), top + Math.floor(k / size)] as const);
+    });
+    expect(types(during(() => blocks))).toEqual(['MOSAIC']);
+  });
+
+  it('finds a border that closes in, but not one that is always there', () => {
+    const framed = (image: Uint8Array, size: number) =>
+      image.map((value, i) => (i % WIDTH < size || i % WIDTH >= WIDTH - size ? 60 : value));
+    const closing = times(36, (i) => framed(first, Math.max(0, Math.min(20, (i - 10) * 3))));
+    expect(types(closing)).toEqual(['BORDER']);
+    expect(types(times(30, () => framed(first, 20)))).toEqual([]);
+  });
+
+  it('finds colors that shift, and a picture that loses them', () => {
+    const images = times(40, () => first);
+    const tinted = (turn: (i: number) => number) =>
+      images.map((image, i) =>
+        Uint8Array.from({ length: image.length * 3 }, (_, k) => {
+          const value = image[Math.floor(k / 3)]!;
+          const color = value * 0.5 * Math.cos(turn(i) + value / 40 + ((k % 3) * 2 * Math.PI) / 3);
+          return Math.min(255, Math.max(0, value * 0.6 + (turn(i) < 0 ? 0 : color)));
+        }),
+      );
+    const kinds = (turn: (i: number) => number) => look(images, tinted(turn)).findings.map(({ type }) => type);
+    expect(kinds(() => 1)).toEqual([]);
+    expect(kinds((i) => Math.max(0, Math.min(18, i - 10)) * 0.14)).toEqual(['RECOLOR']);
+    expect(kinds((i) => (i >= 12 && i < 26 ? -1 : 1))).toEqual(['BLACK_WHITE']);
+  }, 20_000);
+
+  it('finds a warp and does not call it a zoom', () => {
+    const size = (i: number) => 0.13 * Math.sin((Math.PI * Math.max(0, Math.min(12, i - 12))) / 12);
+    const images = times(36, (i) =>
+      mixed(first, (x, y) => {
+        const [dx, dy] = [(x - WIDTH / 2) / (WIDTH / 2), (y - HEIGHT / 2) / (WIDTH / 2)];
+        const by = 1 + size(i) * (dx * dx + dy * dy);
+        return [[(dx * by * WIDTH) / 2 + WIDTH / 2, (dy * by * WIDTH) / 2 + HEIGHT / 2]];
+      }),
+    );
+    expect(types(images)).toEqual(['WARP']);
   });
 });
 

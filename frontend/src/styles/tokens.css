@@ -94,3 +94,32 @@
 [data-finding='BLACK'] {
   --label: #7f7f89;
 }
+[data-finding='BLUR'],
+[data-finding='DIRECTIONAL_BLUR'],
+[data-finding='RADIAL_BLUR'],
+[data-finding='SPIN_BLUR'] {
+  --label: #8fa9bd;
+}
+[data-finding='WARP'],
+[data-finding='MOSAIC'] {
+  --label: #a7bd9b;
+}
+[data-finding='LUMA_KEY'],
+[data-finding='COLOR_KEY'] {
+  --label: #c9bd92;
+}
+[data-finding='DISSOLVE'],
+[data-finding='DISPLACE'] {
+  --label: #b5a6c9;
+}
+[data-finding='RECOLOR'],
+[data-finding='INVERT'],
+[data-finding='RGB_SPLIT'] {
+  --label: #cf9fae;
+}
+[data-finding='BLACK_WHITE'] {
+  --label: #9b9ba4;
+}
+[data-finding='BORDER'] {
+  --label: #c2a08f;
+}
