@@ -17,6 +17,14 @@
   --label: var(--color);
 }
 
+.effect-editor[data-type='DISTORT'] {
+  --label: var(--distort);
+}
+
+.effect-editor[data-type='ONE_FRAMER'] {
+  --label: var(--one-framer);
+}
+
 .post-text {
   max-width: 70ch;
   white-space: pre-wrap;

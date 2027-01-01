@@ -41,6 +41,8 @@
   --text: #cebb9a;
   --camera: #90bbba;
   --color: #cea0a7;
+  --distort: #a3b896;
+  --one-framer: #a6b4cf;
 
   /* One family, very thin when it is large. Times and numbers get even letters. */
   --display: Inter, 'Segoe UI', system-ui, sans-serif;
@@ -68,6 +70,12 @@
 }
 [data-type='COLOR'] {
   --label: var(--color);
+}
+[data-type='DISTORT'] {
+  --label: var(--distort);
+}
+[data-type='ONE_FRAMER'] {
+  --label: var(--one-framer);
 }
 
 [data-finding='CUT'] {

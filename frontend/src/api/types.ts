@@ -1,4 +1,4 @@
-export const EFFECT_TYPES = ['TRANSITION', 'TEXT', 'CAMERA_MOVE', 'COLOR'] as const;
+export const EFFECT_TYPES = ['TRANSITION', 'ONE_FRAMER', 'DISTORT', 'COLOR', 'CAMERA_MOVE', 'TEXT'] as const;
 export type EffectType = (typeof EFFECT_TYPES)[number];
 
 export const DIFFICULTIES = ['BEGINNER', 'INTERMEDIATE', 'ADVANCED'] as const;

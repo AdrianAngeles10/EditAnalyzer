@@ -5,6 +5,8 @@ export const TYPE_LABELS: Record<EffectType, string> = {
   TEXT: 'Text',
   CAMERA_MOVE: 'Camera move',
   COLOR: 'Color',
+  DISTORT: 'Distortion',
+  ONE_FRAMER: 'One-framer',
 };
 
 export const DIFFICULTY_LABELS: Record<Difficulty, string> = {
