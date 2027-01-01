@@ -3,8 +3,8 @@
 Look up how a video editing effect is done, even when you don't know its name.
 
 In development. Browsing, search, the frame-by-frame player, accounts,
-saved effects, clip uploads, writing effects, the question board, reports, the
-admin page and showing how an uploaded clip moves work, using placeholder effects.
+saved effects, clip uploads, writing effects, the question board, reports, the admin page and showing
+how an uploaded clip moves work. The effects in the catalog still need their breakdowns.
 
 ## Run it
 
@@ -36,7 +36,7 @@ npm run dev
 Open http://localhost:5173.
 
 After that, `docker compose up -d --build --wait` and the two `npm run dev` commands are enough. Run
-`npm run db:setup` again when new migrations arrive.
+`npm run db:setup` again when new migrations or catalog effects arrive.
 
 ## Manage accounts
 
@@ -56,13 +56,14 @@ The second one prints a new password and logs the person out everywhere.
 |---|---|
 | `backend/src/` | API in Node.js, Express and TypeScript |
 | `backend/migrations/` | Database changes, run in order. Never edit one that has already run; add a new one. |
-| `backend/placeholder/` | Placeholder effects for development |
+| `backend/catalog/` | Names and descriptions of the effects that the site starts with |
+| `backend/placeholder/` | Placeholder effects for testing |
 | `frontend/` | Website in React and TypeScript |
 | `frontend/src/styles/` | Styles. Colors, letters and sizes are set in `tokens.css` |
 | `frontend/src/fonts/` | Inter and JetBrains Mono, with their licenses (SIL Open Font License) |
 | `docs/api.md` | API reference |
 | `storage/` | Access rules for the local clip storage |
-| `scripts/` | Generates the placeholder clips and test edits (needs FFmpeg) |
+| `scripts/` | Draws the clips of the catalog, the placeholder clips and the test edits (needs FFmpeg) |
 
 ## Checks
 
@@ -78,6 +79,24 @@ video tests need FFmpeg on Linux and are skipped elsewhere. GitHub Actions runs 
 
 Anyone with an account can write an effect under "My effects" and send it for review. Changing a
 published effect takes it offline until it is approved again, unless its author is an admin.
+
+## Effect catalog
+
+The effects that the site starts with are in `backend/catalog/effects.json`: name, kind, what you see,
+and other names. `npm run db:catalog` in `backend/` loads them and is safe to run again. Effects that
+have an author are not changed.
+
+They have no steps. On the page of such an effect, an admin can press "Write it" to become its author
+and fill them in.
+
+The clips are drawn by a script. To add an effect, describe it in the JSON file, draw it in the
+script, and run the script with its name:
+
+```
+python3 scripts/make-effect-clips.py whip-pan
+```
+
+Flashing effects stay at three flashes a second or fewer, because faster ones can cause seizures.
 
 ## Admin
 
@@ -139,11 +158,11 @@ clips and an `effects.json` in the same format.
 ## Search score
 
 `npm run search:score` in `backend/` searches for each description in a file and counts how often
-the right effect is in the top 5. The included file describes the placeholder effects, so its
-result only shows that the check runs. To score real effects, pass a file in the same format:
+the right effect is in the top 5. The included descriptions were written for this project, not by
+visitors, so the result is only a first hint. To score others, pass a file in the same format:
 
 ```
-npm run search:score -- search-check/descriptions.json
+npm run search:score -- path/to/descriptions.json
 ```
 
 The descriptions should come from people who saw the clip but not the effect page.
@@ -151,4 +170,5 @@ The descriptions should come from people who saw the clip but not the effect pag
 ## Placeholder effects
 
 Effects marked "Placeholder" are for testing. Their clips are drawn by FFmpeg and their steps are
-dummy text. The command that loads them refuses to run in production.
+dummy text. `npm run db:placeholder` loads them and refuses to run in production. Loading the catalog
+removes them again.

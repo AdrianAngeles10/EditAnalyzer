@@ -12,7 +12,7 @@ const TOP = 5;
 const ENOUGH_EFFECTS = 40;
 
 const { positionals } = parseArgs({ allowPositionals: true });
-const file = positionals[0] ?? 'search-check/placeholder-descriptions.json';
+const file = positionals[0] ?? 'search-check/descriptions.json';
 const cases = z
   .array(z.object({ effect: z.string(), description: z.string().min(1) }))
   .min(1)
